@@ -2831,6 +2831,9 @@
 
   // ==================== 탭 · 테마 · 데이터 로드 ====================
   function switchTab(tab, updateUrl = true) {
+    // 모달이 열린 상태에서 탭이 전환되더라도 모바일 스크롤 잠금이 남지 않도록 항상 해제
+    if ($('#etfModalBackdrop')?.classList.contains('open')) closeEtfDrawer();
+    document.body.style.overflow = '';
     const valid = ['dashboard', 'outlook', 'fx', 'macro', 'portfolio'].includes(tab) ? tab : 'dashboard';
     state.activeTab = valid;
     $$('.tab-panel').forEach((p) => p.classList.toggle('active', p.id === `tab-${valid}`));

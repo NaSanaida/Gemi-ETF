@@ -82,7 +82,12 @@ html, body {
   word-break: keep-all;
   overflow-wrap: break-word;
   -webkit-font-smoothing: antialiased;
-  overflow-x: hidden;
+}
+
+/* 가로 넘침만 잘라내되 body가 별도 스크롤 컨테이너로 묶이지 않도록 clip 사용 (모바일 터치 스크롤 · sticky 헤더 정상화) */
+body {
+  overflow-x: clip;
+  min-height: 100%;
 }
 
 button, input, select {
@@ -1016,6 +1021,8 @@ a {
 .sheet-body {
   flex: 1;
   overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+  overscroll-behavior-y: contain;
   padding: 16px;
   display: flex;
   flex-direction: column;
@@ -1528,14 +1535,19 @@ a {
 .dialog-box {
   width: 100%;
   max-width: 440px;
+  max-height: 90dvh;
   background: var(--surface);
   border-radius: var(--radius-lg);
   overflow: hidden;
+  display: flex;
+  flex-direction: column;
   box-shadow: 0 16px 40px rgba(0, 0, 0, 0.22);
 }
 
 .dialog-body {
   padding: 20px;
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
   display: flex;
   flex-direction: column;
   gap: 16px;
@@ -2937,7 +2949,8 @@ a {
 }
 
 /* ==================== 모바일 당겨서 최신화 (Pull-to-Refresh) ==================== */
-html, body {
+/* 루트 html에만 적용해 body에서 터치 스크롤 체이닝이 막히는 모바일 스크롤 잠금 버그 방지 */
+html {
   overscroll-behavior-y: contain;
 }
 

@@ -877,6 +877,9 @@
     $('#drawerBody').scrollTop = 0;
     requestAnimationFrame(() => { $('#drawerBody').scrollTop = 0; });
     document.body.style.overflow = 'hidden';
+
+    // Cloudflare 실시간 중계기 연결 시, 열린 종목의 오늘 최신 뉴스를 백그라운드로 즉시 갱신
+    refreshAssetNewsViaWorker(etf);
   }
 
   function closeEtfDrawer() {
@@ -2881,7 +2884,7 @@
       else return showToast('데이터를 불러오지 못했습니다.');
     }
 
-    // 브라우저에서 방금 버튼으로 실시간 갱신한 캐시가 서버 파일보다 최신이면 유지
+    // 브라우저 캐시가 서버 파일보다 최신이면 유지 (단, 뉴스는 더 최신인 쪽을 우선 보존)
     if (!bust) {
       try {
         const cached = JSON.parse(localStorage.getItem(LIVE_CACHE_KEY) || 'null');
@@ -2893,7 +2896,17 @@
           cached.macro?.globalStory &&
           new Date(cached.meta.updatedAt) > new Date(state.data.meta.updatedAt)
         ) {
+          const serverNews = state.data.macro?.globalNews;
+          const serverSummary = state.data.macro?.globalSummary;
+          const serverNewsTs = state.data.meta?.updatedAt ? new Date(state.data.meta.updatedAt).getTime() : 0;
+          const cachedNewsTs = cached.meta?.newsUpdatedAt ? new Date(cached.meta.newsUpdatedAt).getTime() : 0;
           state.data = cached;
+          if (Array.isArray(serverNews) && serverNews.length && serverNewsTs > cachedNewsTs) {
+            state.data.macro.globalNews = serverNews;
+            if (Array.isArray(serverSummary) && serverSummary.length) {
+              state.data.macro.globalSummary = serverSummary;
+            }
+          }
         }
       } catch {}
     }
@@ -3284,14 +3297,79 @@
     return Date.now() - ts >= 0 && Date.now() - ts <= maxAgeMinutes * 60 * 1000;
   }
 
+  const assetNewsFetchedMap = new Map();
+  const CLIENT_EXCLUDE_NEWS_RE = /방역|조류인플루엔자|구제역|농식품|축산|수감자|탈주|살인|폭행|체포|경찰|검찰|국회|여당|야당|연예|드라마|축구|야구|날씨|태풍|지진|단전|전력난|화재|교통사고|수능|입시|청약|전세|월세|분양|아파트/i;
+  const CLIENT_STRICT_ECON_RE = /뉴욕증시|미국\s*증시|미\s*증시|월가|나스닥|S&P|다우|ETF|연준|Fed|FOMC|파월|기준금리|국채|채권|금리|소비자물가|물가|CPI|PCE|인플레|GDP|고용|실업|환율|원달러|달러|국제유가|유가|WTI|금값|관세|무역전쟁|엔비디아|애플|마이크로소프트|테슬라|아마존|구글|메타|브로드컴|TSMC|ASML|마이크론|반도체|빅테크|실적|배당|리츠|증시|주식|주가|선물|경기/i;
+
+  function isStrictlyEconNewsItem(item) {
+    const title = String(item?.title || '');
+    const summary = String(item?.summary || '');
+    const source = String(item?.source || '');
+    const krCnt = (title.match(/[가-힣]/g) || []).length;
+    const enCnt = (title.match(/[A-Za-z]/g) || []).length;
+    if (krCnt < 4 || krCnt < enCnt * 0.35) return false;
+    if (CLIENT_EXCLUDE_NEWS_RE.test(`${title} ${summary}`)) return false;
+    // Bloomberg·CNBC·WSJ·MarketWatch 해외 마켓 전문지 번역 기사는 금융 기사 검증 완료로 통과
+    if (/^(bloomberg|cnbc|wsj|reuters|marketwatch|ft)$/i.test(source.trim())) return true;
+    return CLIENT_STRICT_ECON_RE.test(title);
+  }
+
+  async function fetchWorkerGlobalNews(timeoutMs = 8000) {
+    const base = getWorkerUrl();
+    if (!base) return null;
+    const json = await fetchJsonWithTimeout(`${base}/?news=1`, timeoutMs);
+    if (!json || !json.ok || !Array.isArray(json.globalNews) || !json.globalNews.length) return null;
+    const filtered = json.globalNews.filter(isStrictlyEconNewsItem);
+    if (!filtered.length) return null;
+    state.data.macro.globalNews = filtered;
+    state.data.macro.globalSummary = filtered.slice(0, 3).map((n) => ({
+      topic: /관세|무역|중국|전쟁|중동/.test(n.title)
+        ? '무역·지정학'
+        : /연준|금리|물가|CPI|PCE|인플레/.test(n.title)
+          ? '물가·금리'
+          : /반도체|나스닥|엔비디아|빅테크/i.test(n.title)
+            ? '기술·AI'
+            : /국채|채권|환율|달러|금|유가/.test(n.title)
+              ? '환율·채권·유가'
+              : '글로벌 증시',
+      light: n.sentiment === 'positive' ? 'green' : n.sentiment === 'negative' ? 'red' : 'yellow',
+      text: n.title.length > 54 ? `${n.title.slice(0, 53)}…` : n.title
+    }));
+    state.data.meta.newsUpdatedAt = json.latestNewsIso || new Date().toISOString();
+    return filtered.length;
+  }
+
+  async function refreshAssetNewsViaWorker(etf) {
+    const base = getWorkerUrl();
+    if (!base || !etf) return;
+    const prevTs = assetNewsFetchedMap.get(etf.ticker) || 0;
+    if (Date.now() - prevTs < 300000) return;
+    assetNewsFetchedMap.set(etf.ticker, Date.now());
+    const q = `${etf.ticker} ${etf.krName.split('(')[0].trim()}`;
+    const json = await fetchJsonWithTimeout(`${base}/?news=1&q=${encodeURIComponent(q)}`, 8000);
+    if (json && json.ok && Array.isArray(json.news) && json.news.length) {
+      etf.news = json.news;
+      try { localStorage.setItem(LIVE_CACHE_KEY, JSON.stringify(state.data)); } catch {}
+      if (state.selectedTicker === etf.ticker && $('#etfModalBackdrop')?.classList.contains('open')) {
+        renderDrawerContent(etf);
+      }
+      renderEtfList();
+    }
+  }
+
   async function runBrowserLiveRefresh() {
     let fxUpdated = false;
     let fxSource = '';
     let etfUpdatedCount = 0;
+    let newsUpdatedCount = 0;
 
-    // ★ 최우선: 나만의 Cloudflare Worker 실시간 중계기가 연결된 경우 (1~2초 만에 환율+거시+72종 전체 실시간 반영!)
+    // ★ 최우선: 나만의 Cloudflare Worker 실시간 중계기가 연결된 경우 (1~2초 만에 환율+거시+72종 시세+최신 신문기사 전체 실시간 반영!)
     if (getWorkerUrl()) {
-      const fxPack = await fetchWorkerQuotes(null, 5000);
+      const [fxPack, globalNewsCnt] = await Promise.all([
+        fetchWorkerQuotes(null, 5000),
+        fetchWorkerGlobalNews(6500)
+      ]);
+      if (globalNewsCnt) newsUpdatedCount = globalNewsCnt;
       if (fxPack) {
         const applied = applyWorkerMacroQuotes(fxPack.quotes, fxPack.marketTimeIso);
         fxUpdated = applied.fxUpdated;
@@ -3328,7 +3406,7 @@
         renderAllTabs();
         try { localStorage.setItem(LIVE_CACHE_KEY, JSON.stringify(state.data)); } catch {}
         const realLabel = formatKstFromDate(state.data.meta.updatedAt) || state.data.meta.updatedLabel;
-        return { fxUpdated, fxSource, etfUpdatedCount, label: realLabel };
+        return { fxUpdated, fxSource, etfUpdatedCount, newsUpdatedCount, label: realLabel };
       }
     }
 
@@ -3394,11 +3472,12 @@
     } catch {}
 
     const realLabel = formatKstFromDate(state.data.meta.updatedAt) || state.data.meta.updatedLabel;
-    return { fxUpdated, fxSource, etfUpdatedCount, label: realLabel };
+    return { fxUpdated, fxSource, etfUpdatedCount, newsUpdatedCount, label: realLabel };
   }
 
   let isRefreshingNow = false;
   let lastAutoFxTs = 0;
+  let lastAutoNewsTs = 0;
 
   async function refreshLiveFxSilently() {
     if (!state.data || isRefreshingNow) return;
@@ -3408,15 +3487,22 @@
     lastAutoFxTs = Date.now();
 
     if (hasWorker) {
-      const fxPack = await fetchWorkerQuotes(null, 4500);
+      const needNews = Date.now() - lastAutoNewsTs >= 300000;
+      if (needNews) lastAutoNewsTs = Date.now();
+      const [fxPack, newsCnt] = await Promise.all([
+        fetchWorkerQuotes(null, 4500),
+        needNews ? fetchWorkerGlobalNews(6000) : Promise.resolve(null)
+      ]);
+      let changed = Boolean(newsCnt);
       if (fxPack) {
         const applied = applyWorkerMacroQuotes(fxPack.quotes, fxPack.marketTimeIso);
-        if (applied.fxUpdated || applied.macroCount > 0) {
-          renderAllTabs();
-          try { localStorage.setItem(LIVE_CACHE_KEY, JSON.stringify(state.data)); } catch {}
-        }
-        return;
+        if (applied.fxUpdated || applied.macroCount > 0) changed = true;
       }
+      if (changed) {
+        renderAllTabs();
+        try { localStorage.setItem(LIVE_CACHE_KEY, JSON.stringify(state.data)); } catch {}
+      }
+      return;
     }
 
     if (isServerDataFresh(90) && state.data?.meta?.sourceMode === 'live') return;
@@ -3442,16 +3528,19 @@
     const btn = $('#refreshBtn');
     btn.classList.add('spinning');
     btn.disabled = true;
-    showToast('최신 제공 자료를 확인하는 중...');
+    showToast('최신 환율·시세·신문기사를 불러오는 중...');
 
     try {
       await loadData(true);
       const r = await runBrowserLiveRefresh();
       lastAutoFxTs = Date.now();
+      if (r.newsUpdatedCount) lastAutoNewsTs = Date.now();
       if (r.etfUpdatedCount > 0) {
-        showToast(`최신 시세 반영 완료 (제공 ${r.label} · 종목 ${r.etfUpdatedCount}종)`);
-      } else if (r.fxUpdated) {
-        showToast(`최신 자료 확인 완료 (환율 ${state.data.fx.usdKrw.toLocaleString('ko-KR')}원 · 제공 ${r.label})`);
+        const newsTag = r.newsUpdatedCount ? ` · 기사 ${r.newsUpdatedCount}건` : '';
+        showToast(`최신화 완료 (제공 ${r.label} · 종목 ${r.etfUpdatedCount}종${newsTag})`);
+      } else if (r.fxUpdated || r.newsUpdatedCount) {
+        const newsTag = r.newsUpdatedCount ? ` · 최신 기사 ${r.newsUpdatedCount}건` : '';
+        showToast(`최신화 완료 (환율 ${state.data.fx.usdKrw.toLocaleString('ko-KR')}원${newsTag})`);
       } else {
         showToast(`현재 최신 자료입니다 (제공 ${r.label} · 15분 자동)`);
       }
@@ -3462,11 +3551,10 @@
     }
   }
 
-  // ==================== 모바일 당겨서 최신화 (Pull-to-Refresh) ====================
+  // ==================== 모바일 당겨서 최신화 (Pull-to-Refresh, 문구 없이 아이콘만) ====================
   function initPullToRefresh() {
     const ptr = $('#ptrIndicator');
-    const ptrText = $('#ptrText');
-    if (!ptr || !ptrText) return;
+    if (!ptr) return;
 
     let startY = 0;
     let startX = 0;
@@ -3480,7 +3568,6 @@
       pullDist = 0;
       ptr.classList.remove('pulling', 'visible', 'ready', 'refreshing');
       ptr.style.transform = '';
-      ptrText.textContent = '아래로 당겨 최신화';
     };
 
     const hasOpenModal = () => Boolean($('.modal-backdrop.open'));
@@ -3514,13 +3601,8 @@
         pullDist = Math.min(MAX_PULL, dy * 0.55);
         ptr.classList.add('pulling', 'visible');
         ptr.style.transform = `translateY(${Math.round(pullDist - 24)}px)`;
-        if (pullDist >= THRESHOLD) {
-          ptr.classList.add('ready');
-          ptrText.textContent = '놓으면 바로 최신화';
-        } else {
-          ptr.classList.remove('ready');
-          ptrText.textContent = '아래로 당겨 최신화';
-        }
+        if (pullDist >= THRESHOLD) ptr.classList.add('ready');
+        else ptr.classList.remove('ready');
       },
       { passive: true }
     );
@@ -3532,7 +3614,6 @@
         ptr.classList.remove('pulling', 'ready');
         ptr.classList.add('visible', 'refreshing');
         ptr.style.transform = 'translateY(14px)';
-        ptrText.textContent = '실시간 최신화 중...';
         try {
           await handleRefresh();
         } finally {

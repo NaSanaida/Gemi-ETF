@@ -50,7 +50,19 @@ const ETF_QUERIES = {
   TQQQ: 'TQQQ 나스닥 3배 레버리지 ETF',
   SOXL: 'SOXL 반도체 3배 레버리지 ETF',
   NRGU: 'NRGU 빅오일 에너지 3배 ETN',
-  SQQQ: 'SQQQ 나스닥 3배 인버스 ETF'
+  SQQQ: 'SQQQ 나스닥 3배 인버스 ETF',
+  DIA: 'DIA 다우존스 미국증시 ETF',
+  IWM: 'IWM 러셀2000 미국 중소형주 ETF',
+  DGRO: 'DGRO 미국 배당성장 ETF',
+  VIG: 'VIG 뱅가드 배당귀족 ETF',
+  DIVO: 'DIVO 미국 월배당 커버드콜 ETF',
+  IGV: 'IGV 미국 AI 소프트웨어 ETF',
+  BOTZ: 'BOTZ 글로벌 AI 로보틱스 ETF',
+  XLF: 'XLF 미국 금융 은행 ETF',
+  XLV: 'XLV 미국 헬스케어 제약 ETF',
+  SLV: 'SLV 국제 은시세 원자재 ETF',
+  BND: 'BND 미국 종합채권 ETF',
+  QLD: 'QLD 나스닥 2배 레버리지 ETF'
 };
 
 const STOCK_QUERIES = {
@@ -73,7 +85,23 @@ const STOCK_QUERIES = {
   COST: '코스트코 COST 미국 소비재 실적',
   LLY: '일라이릴리 LLY 비만치료제 주가',
   XOM: '엑슨모빌 XOM 국제유가 에너지 주가',
-  LMT: '록히드마틴 LMT 미국 방산주'
+  LMT: '록히드마틴 LMT 미국 방산주',
+  NFLX: '넷플릭스 NFLX OTT 실적 주가',
+  CRM: '세일즈포스 CRM AI 에이전트 주가',
+  UBER: '우버 UBER 로보택시 실적 주가',
+  MU: '마이크론 MU HBM 메모리 반도체 주가',
+  QCOM: '퀄컴 QCOM AI 스마트폰 반도체 주가',
+  ASML: 'ASML 노광장비 반도체 주가',
+  ARM: 'ARM 홀딩스 AI 반도체 설계 주가',
+  V: '비자 Visa 카드 결제 실적 주가',
+  MA: '마스터카드 MA 결제 실적 주가',
+  WMT: '월마트 WMT 미국 소비 실적 주가',
+  PEP: '펩시코 PEP 미국 배당주 실적',
+  PG: 'P&G 프록터앤갬블 미국 배당주',
+  UNH: '유나이티드헬스 UNH 헬스케어 주가',
+  JNJ: '존슨앤존슨 JNJ 제약 배당주',
+  CVX: '셰브론 CVX 국제유가 고배당 에너지',
+  RKLB: '로켓랩 RKLB 우주항공 주가'
 };
 
 const round2 = (n) => Math.round(n * 100) / 100;
@@ -279,6 +307,7 @@ async function fetchYahooChart(symbol, range = '1y') {
     const json = await res.json();
     const result = json?.chart?.result?.[0];
     if (!result) return null;
+    const meta = result.meta || {};
     const ts = result.timestamp || [];
     const closes = result.indicators?.quote?.[0]?.close || [];
     const points = [];
@@ -287,7 +316,11 @@ async function fetchYahooChart(symbol, range = '1y') {
         points.push({ date: new Date(ts[i] * 1000).toISOString().slice(0, 10), close: round2(Number(closes[i])) });
       }
     }
-    return { points };
+    const livePrice = meta.regularMarketPrice != null ? round2(Number(meta.regularMarketPrice)) : null;
+    if (livePrice != null && points.length) {
+      points[points.length - 1].close = livePrice;
+    }
+    return { points, livePrice };
   } catch (err) {
     console.warn(`Yahoo 실패 (${symbol}):`, err.message);
     return null;
@@ -386,6 +419,7 @@ async function fetchGoogleNews(query, limit = 4) {
         if (!ko) continue;
         title = ko;
       }
+      if (/방역|조류인플루엔자|농식품|수감자|탈주|살인|연예|드라마|축구|야구|날씨|단전|전력난|수능|청약|전세/.test(title)) continue;
 
       const sent = classifySentiment(title);
       const affected = detectAffectedEtfs(`${title} ${rawDesc || ''}`);
@@ -538,83 +572,88 @@ async function main() {
     }
   }
 
-  // 3. ETF 24종 + 미국 개별주식 20종 최신 시세·지표·한글 뉴스
+  // 3. ETF 36종 + 미국 개별주식 36종 (총 72종) 고속 병렬 배치 수집 (4개씩 동시 처리)
   const allTargets = [...(data.etfs || []), ...(data.stocks || [])];
-  for (const etf of allTargets) {
-    const chart = await fetchYahooChart(etf.ticker, '1y');
-    if (chart && chart.points.length > 20) {
-      okCount++;
-      const closes = chart.points.map((p) => p.close);
-      const cur = closes[closes.length - 1];
-      const prev = closes[closes.length - 2];
-      const high52 = Math.max(...closes);
-      const low52 = Math.min(...closes);
-      const mdd = round2(((cur - high52) / high52) * 100);
-      const rsi14 = calcRsi14(closes);
-      const ma200 = calcMA(closes, 200);
-      const ma200Diff = ma200 > 0 ? round2(((cur - ma200) / ma200) * 100) : 0;
+  const BATCH_SIZE = 4;
+  for (let bIdx = 0; bIdx < allTargets.length; bIdx += BATCH_SIZE) {
+    const batch = allTargets.slice(bIdx, bIdx + BATCH_SIZE);
+    await Promise.all(
+      batch.map(async (etf) => {
+        const chart = await fetchYahooChart(etf.ticker, '1y');
+        if (!chart || chart.points.length <= 20) return;
+        okCount++;
+        const closes = chart.points.map((p) => p.close);
+        const cur = closes[closes.length - 1];
+        const prev = closes[closes.length - 2];
+        const high52 = Math.max(...closes);
+        const low52 = Math.min(...closes);
+        const mdd = round2(((cur - high52) / high52) * 100);
+        const rsi14 = calcRsi14(closes);
+        const ma200 = calcMA(closes, 200);
+        const ma200Diff = ma200 > 0 ? round2(((cur - ma200) / ma200) * 100) : 0;
 
-      const qText = ETF_QUERIES[etf.ticker] || STOCK_QUERIES[etf.ticker] || `${etf.ticker} 미국 주식`;
-      const news = await fetchGoogleNews(qText, 4);
-      if (news.length) etf.news = dedupeNews(news, 4);
+        const qText = ETF_QUERIES[etf.ticker] || STOCK_QUERIES[etf.ticker] || `${etf.ticker} 미국 주식`;
+        const news = await fetchGoogleNews(qText, 4);
+        if (news.length) etf.news = dedupeNews(news, 4);
 
-      const pos = etf.news.filter((n) => n.sentiment === 'positive').length;
-      const neg = etf.news.filter((n) => n.sentiment === 'negative').length;
-      const newsScore = Math.min(95, Math.max(15, 50 + (pos - neg) * 12));
-      const valScore = Math.min(95, Math.max(25, Math.round(55 + Math.abs(mdd) * 2.5)));
-      const techScore = rsi14 < 35 ? 86 : rsi14 < 48 ? 74 : rsi14 < 62 ? 58 : rsi14 < 72 ? 42 : 28;
-      const fxBonus = 100 - data.fx.percentile1Y;
-      const score = Math.round(valScore * 0.35 + techScore * 0.3 + newsScore * 0.2 + fxBonus * 0.15);
-      const light = score >= 68 ? 'green' : score >= 48 ? 'yellow' : 'red';
+        const pos = etf.news.filter((n) => n.sentiment === 'positive').length;
+        const neg = etf.news.filter((n) => n.sentiment === 'negative').length;
+        const newsScore = Math.min(95, Math.max(15, 50 + (pos - neg) * 12));
+        const valScore = Math.min(95, Math.max(25, Math.round(55 + Math.abs(mdd) * 2.5)));
+        const techScore = rsi14 < 35 ? 86 : rsi14 < 48 ? 74 : rsi14 < 62 ? 58 : rsi14 < 72 ? 42 : 28;
+        const fxBonus = 100 - data.fx.percentile1Y;
+        const score = Math.round(valScore * 0.35 + techScore * 0.3 + newsScore * 0.2 + fxBonus * 0.15);
+        const light = score >= 68 ? 'green' : score >= 48 ? 'yellow' : 'red';
 
-      etf.price = cur;
-      etf.changePct = round2(((cur - prev) / prev) * 100);
-      etf.high52w = round2(high52);
-      etf.low52w = round2(low52);
-      etf.mddFromHigh = mdd;
-      etf.rsi14 = rsi14;
-      etf.ma200 = ma200;
-      etf.ma200DiffPct = ma200Diff;
-      etf.return1M = Math.round(((cur - closes[Math.max(0, closes.length - 22)]) / closes[Math.max(0, closes.length - 22)]) * 1000) / 10;
-      etf.return3M = Math.round(((cur - closes[Math.max(0, closes.length - 64)]) / closes[Math.max(0, closes.length - 64)]) * 1000) / 10;
-      etf.return1Y = Math.round(((cur - closes[0]) / closes[0]) * 1000) / 10;
-      etf.score = score;
-      etf.light = light;
-      etf.actionBadge = light === 'green' ? '분할매수 유리' : light === 'yellow' ? '중립 · 분할' : '변동성 주의';
-      etf.breakdown = { valuation: valScore, technical: techScore, newsSentiment: newsScore, fxBonus };
+        etf.price = cur;
+        etf.changePct = round2(((cur - prev) / prev) * 100);
+        etf.high52w = round2(high52);
+        etf.low52w = round2(low52);
+        etf.mddFromHigh = mdd;
+        etf.rsi14 = rsi14;
+        etf.ma200 = ma200;
+        etf.ma200DiffPct = ma200Diff;
+        etf.return1M = Math.round(((cur - closes[Math.max(0, closes.length - 22)]) / closes[Math.max(0, closes.length - 22)]) * 1000) / 10;
+        etf.return3M = Math.round(((cur - closes[Math.max(0, closes.length - 64)]) / closes[Math.max(0, closes.length - 64)]) * 1000) / 10;
+        etf.return1Y = Math.round(((cur - closes[0]) / closes[0]) * 1000) / 10;
+        etf.score = score;
+        etf.light = light;
+        etf.actionBadge = light === 'green' ? '분할매수 유리' : light === 'yellow' ? '중립 · 분할' : '변동성 주의';
+        etf.breakdown = { valuation: valScore, technical: techScore, newsSentiment: newsScore, fxBonus };
 
-      // 매력적인 가격 구간(적극 분할 / 적정 적립 / 추격 주의) 자동 재계산
-      if (etf.ticker === 'SGOV') {
-        etf.priceZones = {
-          buyLow: round2(low52),
-          buyHigh: round2(cur + 0.15),
-          fairHigh: round2(high52 + 0.2),
-          overPrice: round2(high52 + 0.2),
-          status: '수시 매수 구간',
-          light: 'green',
-          note: '초단기국채 특성상 가격 변동이 거의 없어 언제든 파킹 가능'
-        };
-      } else {
-        const buyLow = round2(Math.max(low52, ma200 * 0.94));
-        let buyHigh = round2(Math.min(high52 * 0.92, ma200 * 1.01));
-        if (buyHigh <= buyLow) buyHigh = round2(buyLow * 1.04);
-        const fairHigh = round2(Math.max(buyHigh * 1.04, high52 * 0.97));
-        const status = cur <= buyHigh ? '적극 분할 구간' : cur <= fairHigh ? '적정 적립 구간' : '추격 주의 구간';
-        const zLight = cur <= buyHigh ? 'green' : cur <= fairHigh ? 'yellow' : 'red';
-        const note =
-          zLight === 'green'
-            ? '200일선 부근 또는 고점 대비 충분히 눌린 저평가 매수 구간'
-            : zLight === 'yellow'
-              ? '고점 대비 과열이 식은 구간 · 정기 분할 매수에 무리 없음'
-              : '52주 고점 근접 · 일괄 매수보다 눌림목 대기 권장';
-        etf.priceZones = { buyLow, buyHigh, fairHigh, overPrice: fairHigh, status, light: zLight, note };
-      }
+        if (etf.ticker === 'SGOV') {
+          etf.priceZones = {
+            buyLow: round2(low52),
+            buyHigh: round2(cur + 0.15),
+            fairHigh: round2(high52 + 0.2),
+            overPrice: round2(high52 + 0.2),
+            status: '수시 매수 구간',
+            light: 'green',
+            note: '초단기국채 특성상 가격 변동이 거의 없어 언제든 파킹 가능'
+          };
+        } else {
+          const buyLow = round2(Math.max(low52, ma200 * 0.94));
+          let buyHigh = round2(Math.min(high52 * 0.92, ma200 * 1.01));
+          if (buyHigh <= buyLow) buyHigh = round2(buyLow * 1.04);
+          const fairHigh = round2(Math.max(buyHigh * 1.04, high52 * 0.97));
+          const status = cur <= buyHigh ? '적극 분할 구간' : cur <= fairHigh ? '적정 적립 구간' : '추격 주의 구간';
+          const zLight = cur <= buyHigh ? 'green' : cur <= fairHigh ? 'yellow' : 'red';
+          const note =
+            zLight === 'green'
+              ? '200일선 부근 또는 고점 대비 충분히 눌린 저평가 매수 구간'
+              : zLight === 'yellow'
+                ? '고점 대비 과열이 식은 구간 · 정기 분할 매수에 무리 없음'
+                : '52주 고점 근접 · 일괄 매수보다 눌림목 대기 권장';
+          etf.priceZones = { buyLow, buyHigh, fairHigh, overPrice: fairHigh, status, light: zLight, note };
+        }
 
-      const step = Math.max(1, Math.floor(chart.points.length / 60));
-      etf.history = chart.points
-        .filter((_, i) => i % step === 0 || i === chart.points.length - 1)
-        .map((p) => ({ date: p.date, close: p.close, ma200 }));
-    }
+        const step = Math.max(1, Math.floor(chart.points.length / 60));
+        etf.history = chart.points
+          .filter((_, i) => i % step === 0 || i === chart.points.length - 1)
+          .map((p) => ({ date: p.date, close: p.close, ma200 }));
+      })
+    );
+    await new Promise((r) => setTimeout(r, 200));
   }
 
   // 4. 다매체 글로벌·국제정황 뉴스 (Bloomberg + CNBC + 로이터/WSJ + 국내 주요 경제지, 100% 한글 번역·요약)
@@ -663,7 +702,8 @@ async function main() {
   const hh = String(kst.getUTCHours()).padStart(2, '0');
   const mm = String(kst.getUTCMinutes()).padStart(2, '0');
   data.meta.updatedAt = `${y}-${m}-${d}T${hh}:${mm}:00+09:00`;
-  data.meta.updatedLabel = `${m}.${d} (${days[kst.getUTCDay()]}) ${hh}:${mm} 기준`;
+  data.meta.updatedLabel = `자료 ${m}.${d} ${hh}:${mm} · 15분 자동`;
+  data.meta.dataProvidedAt = `${m}.${d} (${days[kst.getUTCDay()]}) ${hh}:${mm}`;
   data.meta.sourceMode = okCount > 0 ? 'live' : 'snapshot';
 
   const serialized = JSON.stringify(data, null, 2);

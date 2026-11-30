@@ -1733,8 +1733,12 @@ a {
   }
 
   .mobile-bottom-nav {
-    display: grid;
-    grid-template-columns: repeat(4, 1fr);
+    display: flex;
+    flex-wrap: nowrap;
+    align-items: center;
+    justify-content: space-between;
+    width: 100%;
+    box-sizing: border-box;
     position: fixed;
     bottom: 0;
     left: 0;
@@ -1742,19 +1746,24 @@ a {
     z-index: 60;
     background: var(--surface);
     border-top: 1px solid var(--divider);
-    padding: 7px 4px calc(7px + env(safe-area-inset-bottom));
+    padding: 7px 6px calc(7px + env(safe-area-inset-bottom));
   }
 
   .m-tab {
+    flex: 1 1 0;
+    min-width: 0;
     border: none;
     background: transparent;
     color: var(--ink-3);
     display: flex;
     flex-direction: column;
     align-items: center;
+    justify-content: center;
     gap: 3px;
-    font-size: 0.69rem;
+    font-size: 0.7rem;
     font-weight: 700;
+    white-space: nowrap;
+    padding: 2px 0;
     cursor: pointer;
   }
 
@@ -2925,6 +2934,278 @@ a {
   border-color: var(--blue);
   color: var(--blue);
   background: var(--blue-bg);
+}
+
+/* ==================== 모바일 당겨서 최신화 (Pull-to-Refresh) ==================== */
+html, body {
+  overscroll-behavior-y: contain;
+}
+
+.ptr-indicator {
+  position: fixed;
+  top: 56px;
+  left: 0;
+  right: 0;
+  z-index: 45;
+  display: flex;
+  justify-content: center;
+  pointer-events: none;
+  opacity: 0;
+  transform: translateY(-28px);
+  transition: opacity 0.16s ease, transform 0.2s ease;
+}
+
+.ptr-indicator.pulling {
+  transition: none;
+}
+
+.ptr-indicator.visible {
+  opacity: 1;
+}
+
+.ptr-pill {
+  width: 38px;
+  height: 38px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 50%;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  box-shadow: 0 6px 20px rgba(15, 23, 42, 0.14);
+  color: var(--ink-2);
+}
+
+.ptr-indicator.ready .ptr-pill,
+.ptr-indicator.refreshing .ptr-pill {
+  border-color: var(--blue);
+  color: var(--blue);
+}
+
+.ptr-icon {
+  transition: transform 0.18s ease;
+}
+
+.ptr-indicator.ready .ptr-icon {
+  transform: rotate(180deg);
+}
+
+.ptr-indicator.refreshing .ptr-icon {
+  animation: spin 0.85s linear infinite;
+}
+
+/* ==================== 앞으로의 전망 탭 ==================== */
+.prob-stack-bar {
+  display: flex;
+  height: 14px;
+  border-radius: 999px;
+  overflow: hidden;
+  gap: 2px;
+  margin: 14px 0 10px;
+}
+
+.prob-seg {
+  height: 100%;
+  transition: width 0.25s ease;
+}
+
+.prob-seg.base { background: var(--blue); }
+.prob-seg.bull { background: var(--green-dot); }
+.prob-seg.bear { background: var(--red-dot); }
+
+.scenario-tabs {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+  margin-bottom: 14px;
+}
+
+.scenario-btn {
+  border: 1px solid var(--border);
+  background: var(--surface-sub);
+  border-radius: 12px;
+  padding: 10px 10px;
+  text-align: left;
+  cursor: pointer;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  transition: border-color 0.14s ease, background 0.14s ease;
+}
+
+.scenario-btn strong {
+  font-size: 0.84rem;
+  color: var(--ink-1);
+}
+
+.scenario-btn span {
+  font-size: 0.74rem;
+  color: var(--ink-3);
+  font-weight: 700;
+}
+
+.scenario-btn.active {
+  border-color: var(--blue);
+  background: var(--blue-bg);
+}
+
+.scenario-detail-box {
+  padding: 15px 16px;
+  border-radius: var(--radius-md);
+  background: var(--surface-sub);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.outlook-grid-4 {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.outlook-metric-card {
+  padding: 14px 15px;
+  border-radius: var(--radius-md);
+  background: var(--surface-sub);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.om-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+
+.om-band {
+  font-size: 1.05rem;
+  font-weight: 800;
+  color: var(--ink-1);
+}
+
+.om-desc {
+  font-size: 0.79rem;
+  color: var(--ink-2);
+  line-height: 1.48;
+  margin: 0;
+}
+
+.sector-weather-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.sector-card {
+  padding: 13px 14px;
+  border-radius: var(--radius-md);
+  background: var(--surface-sub);
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+
+.sc-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.sc-terms {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+  font-size: 0.74rem;
+  color: var(--ink-2);
+}
+
+.sc-reason {
+  margin: 0;
+  font-size: 0.79rem;
+  color: var(--ink-2);
+  line-height: 1.45;
+}
+
+.rebound-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.rebound-card {
+  border: 1px solid transparent;
+  background: var(--surface-sub);
+  border-radius: var(--radius-md);
+  padding: 13px 14px;
+  text-align: left;
+  cursor: pointer;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  transition: border-color 0.14s ease, background 0.14s ease;
+}
+
+.rebound-card:hover {
+  border-color: var(--blue);
+  background: var(--surface);
+}
+
+.ifthen-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.ifthen-card {
+  padding: 13px 14px;
+  border-radius: var(--radius-md);
+  background: var(--surface-sub);
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+
+.ifthen-branch {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+
+.it-box {
+  padding: 9px 10px;
+  border-radius: 10px;
+  background: var(--surface);
+  font-size: 0.78rem;
+  line-height: 1.45;
+  color: var(--ink-2);
+}
+
+.it-box strong {
+  display: block;
+  margin-bottom: 3px;
+  font-size: 0.75rem;
+}
+
+@media (max-width: 720px) {
+  .outlook-grid-4,
+  .sector-weather-grid,
+  .rebound-grid,
+  .ifthen-branch {
+    grid-template-columns: 1fr;
+  }
+
+  .scenario-btn {
+    padding: 9px 8px;
+  }
+
+  .scenario-btn strong {
+    font-size: 0.78rem;
+  }
 }
 
 @media (max-width: 720px) {

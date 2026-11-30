@@ -393,7 +393,7 @@
         ? `실시간 ${realProvidedTime} · LIVE`
         : `자료 ${realProvidedTime} · 15분 자동`
       : meta.updatedLabel;
-    $('#sourceModeBadge').textContent =
+    const sourceBase =
       isWorkerLive
         ? '실시간 중계 연결됨'
         : meta.fxProvidedLabel
@@ -401,6 +401,7 @@
           : meta.sourceMode === 'live'
             ? '15분 자동수집'
             : '기준 스냅샷';
+    $('#sourceModeBadge').textContent = `${sourceBase} · v42`;
     $('#heroHeadline').textContent = overview.headline || '분할 매수 · 방어 우선';
     const subEl = $('#heroSubline');
     if (subEl) subEl.textContent = overview.subHeadline || '환율은 유리, 증시는 불안. 우량·배당부터 나눠 담으세요.';
@@ -3554,83 +3555,6 @@
     }
   }
 
-  // ==================== 모바일 당겨서 최신화 (Pull-to-Refresh, 문구 없이 아이콘만) ====================
-  function initPullToRefresh() {
-    const ptr = $('#ptrIndicator');
-    if (!ptr) return;
-
-    let startY = 0;
-    let startX = 0;
-    let pulling = false;
-    let pullDist = 0;
-    const THRESHOLD = 64;
-    const MAX_PULL = 110;
-
-    const resetPtr = () => {
-      pulling = false;
-      pullDist = 0;
-      ptr.classList.remove('pulling', 'visible', 'ready', 'refreshing');
-      ptr.style.transform = '';
-    };
-
-    const hasOpenModal = () => Boolean($('.modal-backdrop.open'));
-
-    document.addEventListener(
-      'touchstart',
-      (e) => {
-        if (isRefreshingNow || hasOpenModal() || window.scrollY > 2 || e.touches.length !== 1) return;
-        startY = e.touches[0].clientY;
-        startX = e.touches[0].clientX;
-        pulling = true;
-        pullDist = 0;
-      },
-      { passive: true }
-    );
-
-    document.addEventListener(
-      'touchmove',
-      (e) => {
-        if (!pulling || isRefreshingNow || hasOpenModal()) return;
-        if (window.scrollY > 2) {
-          resetPtr();
-          return;
-        }
-        const dy = e.touches[0].clientY - startY;
-        const dx = Math.abs(e.touches[0].clientX - startX);
-        if (dy <= 6 || dx > dy) {
-          if (pullDist > 0) resetPtr();
-          return;
-        }
-        pullDist = Math.min(MAX_PULL, dy * 0.55);
-        ptr.classList.add('pulling', 'visible');
-        ptr.style.transform = `translateY(${Math.round(pullDist - 24)}px)`;
-        if (pullDist >= THRESHOLD) ptr.classList.add('ready');
-        else ptr.classList.remove('ready');
-      },
-      { passive: true }
-    );
-
-    const onTouchEnd = async () => {
-      if (!pulling) return;
-      pulling = false;
-      if (pullDist >= THRESHOLD && !isRefreshingNow) {
-        ptr.classList.remove('pulling', 'ready');
-        ptr.classList.add('visible', 'refreshing');
-        ptr.style.transform = 'translateY(14px)';
-        try {
-          await handleRefresh();
-        } finally {
-          resetPtr();
-        }
-      } else {
-        resetPtr();
-      }
-    };
-
-    document.addEventListener('touchend', onTouchEnd, { passive: true });
-    document.addEventListener('touchcancel', resetPtr, { passive: true });
-  }
-
   function updateQrDisplay(urlText) {
     const box = $('#mobileQrBox');
     if (!box || !window.QRCodeSvg) return;
@@ -3848,12 +3772,27 @@
   }
 
   if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
-    window.addEventListener('load', () => navigator.serviceWorker.register('./sw.js').catch(() => {}));
+    window.addEventListener('load', () => {
+      navigator.serviceWorker
+        .register('./sw.js', { updateViaCache: 'none' })
+        .then((reg) => {
+          reg.update().catch(() => {});
+        })
+        .catch(() => {});
+    });
+    navigator.serviceWorker.addEventListener('controllerchange', () => {
+      if (sessionStorage.getItem('sw_reloaded_v42')) return;
+      sessionStorage.setItem('sw_reloaded_v42', '1');
+      location.reload();
+    });
   }
+
+  // 모바일 스크롤 잠금 잔류 방지 초기화
+  document.documentElement.style.overflow = '';
+  document.body.style.overflow = '';
 
   initTheme();
   bindEvents();
-  initPullToRefresh();
   loadData().then(() => {
     refreshLiveFxSilently();
   });

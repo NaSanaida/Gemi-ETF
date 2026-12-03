@@ -1,14 +1,15 @@
 window.MARKET_DATA = {
     "meta":  {
-                 "updatedAt":  "2026-11-26T07:30:00+09:00",
-                 "updatedLabel":  "11.26 (목) 07:30 기준",
-                 "sourceMode":  "snapshot",
+                 "updatedAt":  "2026-12-03T11:20:00+09:00",
+                 "updatedLabel":  "자료 12.03 11:20 · 공식 동기화",
+                 "sourceMode":  "live",
                  "dataSources":  [
                                      "Yahoo Finance",
                                      "FRED",
                                      "Bloomberg",
                                      "Google News"
-                                 ]
+                                 ],
+                 "newsUpdatedAt":  "2026-12-03T02:15:59.000Z"
              },
     "overview":  {
                      "headline":  "분할 매수 · 방어 우선",
@@ -208,15 +209,21 @@ window.MARKET_DATA = {
                      "marketSentiment":  {
                                              "light":  "yellow",
                                              "label":  "공포 구간",
-                                             "fearGreed":  15,
+                                             "fearGreed":  32,
                                              "fearGreedLabel":  "극단적 공포",
-                                             "vix":  28.19,
-                                             "summary":  "변동성 큼 · 분할 매수 권장"
+                                             "vix":  18.38,
+                                             "summary":  "변동성 큼 · 분할 매수 권장",
+                                             "fearGreedExact":  32.4,
+                                             "fearGreedSource":  "CNN 공식",
+                                             "fearGreedPrev":  35,
+                                             "fearGreed1w":  20.9,
+                                             "fearGreedTs":  "2026-12-02T23:59:53+00:00",
+                                             "rating":  "fear"
                                          },
                      "macroSignal":  {
                                          "light":  "red",
                                          "label":  "금리·관세 경계",
-                                         "summary":  "성장 4.3% 견조, 물가 3.8% 부담"
+                                         "summary":  "성장 4.3% 견조, 물가 3.7% 부담"
                                      },
                      "dailyBriefing":  [
                                            "환율: 1,343원 (1년 평균 아래) → 달러 나눠 바꾸기 좋은 가격대",
@@ -225,18 +232,18 @@ window.MARKET_DATA = {
                                        ]
                  },
     "fx":  {
-               "usdKrw":  1343.2,
-               "changePct":  -0.27,
-               "dxy":  104.12,
-               "dxyChangePct":  0.21,
-               "krUsRateGap":  -1.25,
-               "percentile1Y":  34,
+               "usdKrw":  1318.93,
+               "changePct":  -0.56,
+               "dxy":  104.91,
+               "dxyChangePct":  0.18,
+               "krUsRateGap":  -0.75,
+               "percentile1Y":  1,
                "percentile5Y":  58,
-               "ma20":  1351.8,
-               "ma60":  1354.6,
+               "ma20":  1337.91,
+               "ma60":  1343.08,
                "ma120":  1361.4,
-               "high52w":  1412.5,
-               "low52w":  1308,
+               "high52w":  1554.48,
+               "low52w":  1318.93,
                "light":  "green",
                "recommendation":  "1년 평균보다 낮아 분할 환전에 유리해요",
                "plan":  [
@@ -261,108 +268,112 @@ window.MARKET_DATA = {
                         ],
                "history":  [
                                {
-                                   "date":  "2025-12-01",
-                                   "value":  1394.5
+                                   "date":  "2025-12-03",
+                                   "value":  1467.36
                                },
                                {
-                                   "date":  "2025-12-15",
-                                   "value":  1405.2
+                                   "date":  "2025-12-17",
+                                   "value":  1471.74
                                },
                                {
                                    "date":  "2026-01-02",
-                                   "value":  1412.5
+                                   "value":  1443.64
                                },
                                {
                                    "date":  "2026-01-16",
-                                   "value":  1398
+                                   "value":  1468.84
                                },
                                {
-                                   "date":  "2026-02-02",
-                                   "value":  1386.4
+                                   "date":  "2026-01-30",
+                                   "value":  1428.76
                                },
                                {
-                                   "date":  "2026-02-16",
-                                   "value":  1378.2
+                                   "date":  "2026-02-13",
+                                   "value":  1440.9
                                },
                                {
-                                   "date":  "2026-03-02",
-                                   "value":  1382
+                                   "date":  "2026-02-27",
+                                   "value":  1432.32
                                },
                                {
-                                   "date":  "2026-03-16",
-                                   "value":  1369.5
+                                   "date":  "2026-03-13",
+                                   "value":  1470.58
                                },
                                {
-                                   "date":  "2026-04-01",
-                                   "value":  1358.2
+                                   "date":  "2026-03-27",
+                                   "value":  1508.36
                                },
                                {
-                                   "date":  "2026-04-15",
-                                   "value":  1366.8
+                                   "date":  "2026-04-09",
+                                   "value":  1473.28
                                },
                                {
-                                   "date":  "2026-05-01",
-                                   "value":  1374.1
+                                   "date":  "2026-04-23",
+                                   "value":  1479.95
                                },
                                {
-                                   "date":  "2026-05-15",
-                                   "value":  1361
+                                   "date":  "2026-05-07",
+                                   "value":  1454.79
                                },
                                {
-                                   "date":  "2026-06-01",
-                                   "value":  1348.5
+                                   "date":  "2026-05-21",
+                                   "value":  1504.4
                                },
                                {
-                                   "date":  "2026-06-15",
-                                   "value":  1339.2
+                                   "date":  "2026-06-04",
+                                   "value":  1533.07
                                },
                                {
-                                   "date":  "2026-07-01",
-                                   "value":  1326.8
+                                   "date":  "2026-06-18",
+                                   "value":  1537.56
                                },
                                {
-                                   "date":  "2026-07-15",
-                                   "value":  1318.4
+                                   "date":  "2026-07-02",
+                                   "value":  1542.13
                                },
                                {
-                                   "date":  "2026-08-03",
-                                   "value":  1308
+                                   "date":  "2026-07-16",
+                                   "value":  1478.85
                                },
                                {
-                                   "date":  "2026-08-17",
-                                   "value":  1321.5
+                                   "date":  "2026-07-30",
+                                   "value":  1420.6
                                },
                                {
-                                   "date":  "2026-09-01",
-                                   "value":  1334
+                                   "date":  "2026-08-13",
+                                   "value":  1416.85
                                },
                                {
-                                   "date":  "2026-09-15",
-                                   "value":  1349.8
+                                   "date":  "2026-08-27",
+                                   "value":  1380.45
                                },
                                {
-                                   "date":  "2026-10-01",
-                                   "value":  1362.4
+                                   "date":  "2026-09-10",
+                                   "value":  1348.17
                                },
                                {
-                                   "date":  "2026-10-15",
-                                   "value":  1355.1
+                                   "date":  "2026-09-24",
+                                   "value":  1367.36
                                },
                                {
-                                   "date":  "2026-10-29",
-                                   "value":  1348.9
+                                   "date":  "2026-10-08",
+                                   "value":  1342.99
                                },
                                {
-                                   "date":  "2026-11-10",
-                                   "value":  1351.2
+                                   "date":  "2026-10-22",
+                                   "value":  1325.99
                                },
                                {
-                                   "date":  "2026-11-18",
-                                   "value":  1346.8
+                                   "date":  "2026-11-06",
+                                   "value":  1356.34
                                },
                                {
-                                   "date":  "2026-11-25",
-                                   "value":  1343.2
+                                   "date":  "2026-11-20",
+                                   "value":  1334.79
+                               },
+                               {
+                                   "date":  "2026-12-03",
+                                   "value":  1319.98
                                }
                            ]
            },
@@ -374,9 +385,9 @@ window.MARKET_DATA = {
                                          "value":  "4.3%",
                                          "numValue":  4.3,
                                          "unit":  "%",
-                                         "prev":  "3.4%",
-                                         "delta":  "+0.9%p",
-                                         "period":  "26년 3분기",
+                                         "prev":  "2.2%",
+                                         "delta":  "+2.1%p",
+                                         "period":  "FRED 26-07",
                                          "light":  "green",
                                          "tag":  "경기 탄탄",
                                          "impact":  "소비·기업투자 호조로 실적 하단 지지",
@@ -386,47 +397,59 @@ window.MARKET_DATA = {
                                          "nextRelease":  "12.23 (수) 22:30 · 3분기 GDP 확정치",
                                          "history":  [
                                                          {
-                                                             "date":  "24-Q1",
-                                                             "value":  1.6
+                                                             "date":  "61-10-01",
+                                                             "value":  8.1
                                                          },
                                                          {
-                                                             "date":  "24-Q2",
-                                                             "value":  3
+                                                             "date":  "67-01-01",
+                                                             "value":  3.6
                                                          },
                                                          {
-                                                             "date":  "24-Q3",
-                                                             "value":  3.1
+                                                             "date":  "72-04-01",
+                                                             "value":  9.4
                                                          },
                                                          {
-                                                             "date":  "24-Q4",
-                                                             "value":  2.5
+                                                             "date":  "77-07-01",
+                                                             "value":  7.4
                                                          },
                                                          {
-                                                             "date":  "25-Q1",
-                                                             "value":  2.2
+                                                             "date":  "82-10-01",
+                                                             "value":  0.2
                                                          },
                                                          {
-                                                             "date":  "25-Q2",
-                                                             "value":  2.8
+                                                             "date":  "88-01-01",
+                                                             "value":  2.1
                                                          },
                                                          {
-                                                             "date":  "25-Q3",
-                                                             "value":  3
+                                                             "date":  "93-04-01",
+                                                             "value":  2.3
                                                          },
                                                          {
-                                                             "date":  "25-Q4",
-                                                             "value":  2.7
+                                                             "date":  "98-07-01",
+                                                             "value":  5.1
                                                          },
                                                          {
-                                                             "date":  "26-Q1",
-                                                             "value":  2.9
+                                                             "date":  "03-10-01",
+                                                             "value":  4.7
                                                          },
                                                          {
-                                                             "date":  "26-Q2",
-                                                             "value":  3.4
+                                                             "date":  "09-01-01",
+                                                             "value":  -4.5
                                                          },
                                                          {
-                                                             "date":  "26-Q3",
+                                                             "date":  "14-04-01",
+                                                             "value":  5.3
+                                                         },
+                                                         {
+                                                             "date":  "19-07-01",
+                                                             "value":  4.8
+                                                         },
+                                                         {
+                                                             "date":  "24-10-01",
+                                                             "value":  2.4
+                                                         },
+                                                         {
+                                                             "date":  "26-07-01",
                                                              "value":  4.3
                                                          }
                                                      ],
@@ -477,47 +500,55 @@ window.MARKET_DATA = {
                                      {
                                          "id":  "cpi",
                                          "name":  "미국 소비자물가(CPI)",
-                                         "value":  "3.8%",
-                                         "numValue":  3.8,
+                                         "value":  "3.7%",
+                                         "numValue":  3.7,
                                          "unit":  "%",
-                                         "prev":  "3.5%",
+                                         "prev":  "3.4%",
                                          "delta":  "+0.3%p",
-                                         "period":  "26년 10월",
+                                         "period":  "FRED 26-09",
                                          "light":  "red",
                                          "tag":  "목표(2%) 상회",
                                          "impact":  "물가 고착화로 기술주 밸류에이션 부담",
                                          "verdictHeadline":  "물가가 연준 목표(2%)의 거의 2배로 재상승해 증시 발목을 잡고 있어요.",
                                          "targetLine":  2,
                                          "targetLabel":  "연준 목표 2.0%",
-                                         "nextRelease":  "12.10 (목) 22:30 · 11월 CPI 발표",
+                                         "nextRelease":  "12.10 (목) 22:30 · 미국 11월 CPI (BLS 공식)",
                                          "history":  [
                                                          {
-                                                             "date":  "25-12",
-                                                             "value":  2.9
-                                                         },
-                                                         {
-                                                             "date":  "26-01",
+                                                             "date":  "25-09",
                                                              "value":  3
                                                          },
                                                          {
-                                                             "date":  "26-02",
-                                                             "value":  2.8
-                                                         },
-                                                         {
-                                                             "date":  "26-03",
+                                                             "date":  "25-11",
                                                              "value":  2.7
                                                          },
                                                          {
+                                                             "date":  "25-12",
+                                                             "value":  2.7
+                                                         },
+                                                         {
+                                                             "date":  "26-01",
+                                                             "value":  2.4
+                                                         },
+                                                         {
+                                                             "date":  "26-02",
+                                                             "value":  2.4
+                                                         },
+                                                         {
+                                                             "date":  "26-03",
+                                                             "value":  3.3
+                                                         },
+                                                         {
                                                              "date":  "26-04",
-                                                             "value":  2.9
+                                                             "value":  3.8
                                                          },
                                                          {
                                                              "date":  "26-05",
-                                                             "value":  3.1
+                                                             "value":  4.2
                                                          },
                                                          {
                                                              "date":  "26-06",
-                                                             "value":  3.2
+                                                             "value":  3.5
                                                          },
                                                          {
                                                              "date":  "26-07",
@@ -529,11 +560,7 @@ window.MARKET_DATA = {
                                                          },
                                                          {
                                                              "date":  "26-09",
-                                                             "value":  3.5
-                                                         },
-                                                         {
-                                                             "date":  "26-10",
-                                                             "value":  3.8
+                                                             "value":  3.7
                                                          }
                                                      ],
                                          "zones":  [
@@ -577,7 +604,7 @@ window.MARKET_DATA = {
                                                            "reason":  "할인율 상승으로 성장주·장기채 압박"
                                                        },
                                          "actionChecklist":  [
-                                                                 "12월 10일 CPI가 3.8% 아래로 꺾이는지 최우선 확인",
+                                                                 "12월 10일 11월 CPI가 직전(3.7%) 아래로 둔화되는지 최우선 확인",
                                                                  "물가 진정 전까지 나스닥·레버리지 추격 매수 자제",
                                                                  "현금 대기 자금은 SGOV에 넣어 고금리 이자 활용"
                                                              ]
@@ -588,59 +615,71 @@ window.MARKET_DATA = {
                                          "value":  "3.75~4.00%",
                                          "numValue":  3.88,
                                          "unit":  "%",
-                                         "prev":  "3.50~3.75%",
-                                         "delta":  "12월 인상 경계",
-                                         "period":  "10월 동결",
+                                         "prev":  "3.88%",
+                                         "delta":  "직전과 동일 (동결)",
+                                         "period":  "FRED 26-11",
                                          "light":  "red",
-                                         "tag":  "12월 인상 경계",
+                                         "tag":  "3.75~4.00% 유지",
                                          "impact":  "추가 인상 우려로 성장주 단기 압박",
-                                         "verdictHeadline":  "12월 FOMC에서 0.25%p 추가 인상 가능성이 커져 시장이 긴장하고 있어요.",
+                                         "verdictHeadline":  "미국 기준금리 3.75~4.00% 유지 중 — 12월 10일 FOMC 결정·점도표 주목",
                                          "targetLine":  3,
                                          "targetLabel":  "중립금리 추정 3.0%",
-                                         "nextRelease":  "12.16 (수) 04:00 · 12월 FOMC 결정",
+                                         "nextRelease":  "12.10 (목) 04:00 KST (미국 12.09 수) · 12월 FOMC 금리 결정",
                                          "history":  [
                                                          {
-                                                             "date":  "25-07",
-                                                             "value":  4.38
+                                                             "date":  "05-04-01",
+                                                             "value":  2.79
                                                          },
                                                          {
-                                                             "date":  "25-09",
-                                                             "value":  4.13
+                                                             "date":  "07-01-01",
+                                                             "value":  5.25
                                                          },
                                                          {
-                                                             "date":  "25-11",
-                                                             "value":  3.88
+                                                             "date":  "08-10-01",
+                                                             "value":  0.97
                                                          },
                                                          {
-                                                             "date":  "25-12",
-                                                             "value":  3.63
+                                                             "date":  "10-07-01",
+                                                             "value":  0.18
                                                          },
                                                          {
-                                                             "date":  "26-01",
-                                                             "value":  3.63
+                                                             "date":  "12-04-01",
+                                                             "value":  0.14
                                                          },
                                                          {
-                                                             "date":  "26-03",
-                                                             "value":  3.63
+                                                             "date":  "14-01-01",
+                                                             "value":  0.07
                                                          },
                                                          {
-                                                             "date":  "26-05",
-                                                             "value":  3.63
+                                                             "date":  "15-10-01",
+                                                             "value":  0.12
                                                          },
                                                          {
-                                                             "date":  "26-07",
-                                                             "value":  3.63
+                                                             "date":  "17-07-01",
+                                                             "value":  1.15
                                                          },
                                                          {
-                                                             "date":  "26-09",
-                                                             "value":  3.88
+                                                             "date":  "19-04-01",
+                                                             "value":  2.42
                                                          },
                                                          {
-                                                             "date":  "26-10",
-                                                             "value":  3.88
+                                                             "date":  "21-01-01",
+                                                             "value":  0.09
                                                          },
                                                          {
-                                                             "date":  "26-11",
+                                                             "date":  "22-10-01",
+                                                             "value":  3.08
+                                                         },
+                                                         {
+                                                             "date":  "24-07-01",
+                                                             "value":  5.33
+                                                         },
+                                                         {
+                                                             "date":  "26-04-01",
+                                                             "value":  3.64
+                                                         },
+                                                         {
+                                                             "date":  "26-11-01",
                                                              "value":  3.88
                                                          }
                                                      ],
@@ -685,9 +724,9 @@ window.MARKET_DATA = {
                                                            "reason":  "자금 조달 비용 상승 · 밸류 부담"
                                                        },
                                          "actionChecklist":  [
-                                                                 "12월 16일 FOMC 점도표(2027년 금리 전망) 확인",
+                                                                 "12월 10일(목) 04:00 KST FOMC 금리 결정·점도표 확인",
                                                                  "금리 확정 전에는 전체 예산의 30~50%만 분할 집행",
-                                                                 "매파적 발언 직후 급락 시 우량 지수(SPLG·VOO) 분할 매수"
+                                                                 "발표 직후 변동성 확대 시 우량 지수(SPLG·VOO) 분할 매수"
                                                              ]
                                      },
                                      {
@@ -698,57 +737,69 @@ window.MARKET_DATA = {
                                          "unit":  "%",
                                          "prev":  "4.2%",
                                          "delta":  "-0.1%p",
-                                         "period":  "26년 10월",
+                                         "period":  "FRED 26-10",
                                          "light":  "green",
                                          "tag":  "고용 안정",
                                          "impact":  "탄탄한 고용으로 침체 가능성 낮음",
                                          "verdictHeadline":  "일하는 사람이 많아 소비가 꺾이지 않는 안정적인 고용 상태예요.",
                                          "targetLine":  4.5,
                                          "targetLabel":  "침체 경계선 4.5%",
-                                         "nextRelease":  "12.04 (금) 22:30 · 11월 고용보고서",
+                                         "nextRelease":  "12.04 (금) 22:30 · 미국 11월 고용보고서 (BLS 공식)",
                                          "history":  [
                                                          {
-                                                             "date":  "25-12",
-                                                             "value":  4.1
+                                                             "date":  "05-02-01",
+                                                             "value":  5.4
                                                          },
                                                          {
-                                                             "date":  "26-01",
-                                                             "value":  4
+                                                             "date":  "06-11-01",
+                                                             "value":  4.5
                                                          },
                                                          {
-                                                             "date":  "26-02",
-                                                             "value":  4.1
+                                                             "date":  "08-08-01",
+                                                             "value":  6.1
                                                          },
                                                          {
-                                                             "date":  "26-03",
-                                                             "value":  4.2
+                                                             "date":  "10-05-01",
+                                                             "value":  9.6
                                                          },
                                                          {
-                                                             "date":  "26-04",
-                                                             "value":  4.2
+                                                             "date":  "12-02-01",
+                                                             "value":  8.3
                                                          },
                                                          {
-                                                             "date":  "26-05",
+                                                             "date":  "13-11-01",
+                                                             "value":  6.9
+                                                         },
+                                                         {
+                                                             "date":  "15-08-01",
+                                                             "value":  5.1
+                                                         },
+                                                         {
+                                                             "date":  "17-05-01",
+                                                             "value":  4.4
+                                                         },
+                                                         {
+                                                             "date":  "19-02-01",
+                                                             "value":  3.8
+                                                         },
+                                                         {
+                                                             "date":  "20-11-01",
+                                                             "value":  6.7
+                                                         },
+                                                         {
+                                                             "date":  "22-08-01",
+                                                             "value":  3.6
+                                                         },
+                                                         {
+                                                             "date":  "24-05-01",
+                                                             "value":  3.9
+                                                         },
+                                                         {
+                                                             "date":  "26-03-01",
                                                              "value":  4.3
                                                          },
                                                          {
-                                                             "date":  "26-06",
-                                                             "value":  4.2
-                                                         },
-                                                         {
-                                                             "date":  "26-07",
-                                                             "value":  4.3
-                                                         },
-                                                         {
-                                                             "date":  "26-08",
-                                                             "value":  4.2
-                                                         },
-                                                         {
-                                                             "date":  "26-09",
-                                                             "value":  4.2
-                                                         },
-                                                         {
-                                                             "date":  "26-10",
+                                                             "date":  "26-10-01",
                                                              "value":  4.1
                                                          }
                                                      ],
@@ -798,12 +849,12 @@ window.MARKET_DATA = {
                                      {
                                          "id":  "spread",
                                          "name":  "장단기 금리차",
-                                         "value":  "+0.29%",
-                                         "numValue":  0.29,
+                                         "value":  "+0.21%",
+                                         "numValue":  0.21,
                                          "unit":  "%",
-                                         "prev":  "+0.24%",
-                                         "delta":  "+0.05%p",
-                                         "period":  "10년-2년",
+                                         "prev":  "+0.22%",
+                                         "delta":  "-0.01%p",
+                                         "period":  "FRED 26-12-02",
                                          "light":  "green",
                                          "tag":  "정상 구간",
                                          "impact":  "역전 해소 상태, 금융·가치주에 우호적",
@@ -813,48 +864,60 @@ window.MARKET_DATA = {
                                          "nextRelease":  "매일 미국 채권시장 마감 시 자동 반영",
                                          "history":  [
                                                          {
-                                                             "date":  "25-12",
-                                                             "value":  0.18
+                                                             "date":  "25-11-18",
+                                                             "value":  0.54
                                                          },
                                                          {
-                                                             "date":  "26-01",
-                                                             "value":  0.22
+                                                             "date":  "25-12-18",
+                                                             "value":  0.66
                                                          },
                                                          {
-                                                             "date":  "26-02",
-                                                             "value":  0.19
+                                                             "date":  "26-01-21",
+                                                             "value":  0.66
                                                          },
                                                          {
-                                                             "date":  "26-03",
-                                                             "value":  0.14
+                                                             "date":  "26-02-20",
+                                                             "value":  0.6
                                                          },
                                                          {
-                                                             "date":  "26-04",
-                                                             "value":  0.12
+                                                             "date":  "26-03-23",
+                                                             "value":  0.51
                                                          },
                                                          {
-                                                             "date":  "26-05",
-                                                             "value":  0.16
+                                                             "date":  "26-04-21",
+                                                             "value":  0.52
                                                          },
                                                          {
-                                                             "date":  "26-06",
-                                                             "value":  0.21
+                                                             "date":  "26-05-20",
+                                                             "value":  0.53
                                                          },
                                                          {
-                                                             "date":  "26-07",
-                                                             "value":  0.25
+                                                             "date":  "26-06-22",
+                                                             "value":  0.27
                                                          },
                                                          {
-                                                             "date":  "26-08",
-                                                             "value":  0.22
+                                                             "date":  "26-07-22",
+                                                             "value":  0.36
                                                          },
                                                          {
-                                                             "date":  "26-09",
-                                                             "value":  0.24
+                                                             "date":  "26-08-20",
+                                                             "value":  0.5
                                                          },
                                                          {
-                                                             "date":  "26-11",
+                                                             "date":  "26-09-21",
+                                                             "value":  0.2
+                                                         },
+                                                         {
+                                                             "date":  "26-10-21",
+                                                             "value":  0.32
+                                                         },
+                                                         {
+                                                             "date":  "26-11-20",
                                                              "value":  0.29
+                                                         },
+                                                         {
+                                                             "date":  "26-12-02",
+                                                             "value":  0.21
                                                          }
                                                      ],
                                          "zones":  [
@@ -903,63 +966,139 @@ window.MARKET_DATA = {
                                      {
                                          "id":  "vix",
                                          "name":  "VIX 공포지수",
-                                         "value":  "28.19",
-                                         "numValue":  28.19,
+                                         "value":  "18.38",
+                                         "numValue":  18.38,
                                          "unit":  "pt",
-                                         "prev":  "24.60",
-                                         "delta":  "+3.59pt",
-                                         "period":  "최신 종가",
-                                         "light":  "red",
-                                         "tag":  "변동성 확대",
-                                         "impact":  "단기 등락 큼 · 레버리지 주의 구간",
-                                         "verdictHeadline":  "시장 공포가 평소(15)의 2배 수준. 급등락이 심하니 나눠 사야 안전해요.",
+                                         "prev":  "19.26",
+                                         "delta":  "-0.88pt",
+                                         "period":  "Yahoo 1Y",
+                                         "light":  "yellow",
+                                         "tag":  "경계 완화",
+                                         "impact":  "18~24 구간 · 급락 공포 진정, 우량주 분할 매수",
+                                         "verdictHeadline":  "VIX 18.38 — 18~24 구간 · 급락 공포 진정, 우량주 분할 매수",
                                          "targetLine":  20,
                                          "targetLabel":  "경계 기준선 20",
                                          "nextRelease":  "매일 미국 증시 마감 시 자동 반영",
                                          "history":  [
                                                          {
-                                                             "date":  "26-02",
-                                                             "value":  15.2
+                                                             "date":  "25-12-02",
+                                                             "value":  16.59
                                                          },
                                                          {
-                                                             "date":  "26-03",
-                                                             "value":  16.8
+                                                             "date":  "25-12-15",
+                                                             "value":  16.5
                                                          },
                                                          {
-                                                             "date":  "26-04",
-                                                             "value":  18.4
+                                                             "date":  "25-12-29",
+                                                             "value":  14.2
                                                          },
                                                          {
-                                                             "date":  "26-05",
+                                                             "date":  "26-01-12",
+                                                             "value":  15.12
+                                                         },
+                                                         {
+                                                             "date":  "26-01-26",
+                                                             "value":  16.15
+                                                         },
+                                                         {
+                                                             "date":  "26-02-06",
+                                                             "value":  20.37
+                                                         },
+                                                         {
+                                                             "date":  "26-02-20",
+                                                             "value":  19.09
+                                                         },
+                                                         {
+                                                             "date":  "26-03-05",
+                                                             "value":  23.75
+                                                         },
+                                                         {
+                                                             "date":  "26-03-18",
+                                                             "value":  25.09
+                                                         },
+                                                         {
+                                                             "date":  "26-03-31",
+                                                             "value":  25.25
+                                                         },
+                                                         {
+                                                             "date":  "26-04-14",
+                                                             "value":  18.36
+                                                         },
+                                                         {
+                                                             "date":  "26-04-27",
+                                                             "value":  18.02
+                                                         },
+                                                         {
+                                                             "date":  "26-05-08",
+                                                             "value":  17.19
+                                                         },
+                                                         {
+                                                             "date":  "26-05-21",
+                                                             "value":  16.76
+                                                         },
+                                                         {
+                                                             "date":  "26-06-03",
+                                                             "value":  16.06
+                                                         },
+                                                         {
+                                                             "date":  "26-06-16",
+                                                             "value":  16.41
+                                                         },
+                                                         {
+                                                             "date":  "26-06-30",
+                                                             "value":  16.45
+                                                         },
+                                                         {
+                                                             "date":  "26-07-14",
+                                                             "value":  16.5
+                                                         },
+                                                         {
+                                                             "date":  "26-07-27",
+                                                             "value":  18.67
+                                                         },
+                                                         {
+                                                             "date":  "26-08-07",
                                                              "value":  14.9
                                                          },
                                                          {
-                                                             "date":  "26-06",
-                                                             "value":  13.8
+                                                             "date":  "26-08-20",
+                                                             "value":  16.01
                                                          },
                                                          {
-                                                             "date":  "26-07",
-                                                             "value":  15.6
+                                                             "date":  "26-09-02",
+                                                             "value":  15.2
                                                          },
                                                          {
-                                                             "date":  "26-08",
-                                                             "value":  17.9
+                                                             "date":  "26-09-15",
+                                                             "value":  17.2
                                                          },
                                                          {
-                                                             "date":  "26-09",
-                                                             "value":  20.4
+                                                             "date":  "26-09-28",
+                                                             "value":  16.07
                                                          },
                                                          {
-                                                             "date":  "26-10",
-                                                             "value":  24.6
+                                                             "date":  "26-10-09",
+                                                             "value":  14.84
                                                          },
                                                          {
-                                                             "date":  "26-11초",
-                                                             "value":  35.8
+                                                             "date":  "26-10-22",
+                                                             "value":  19.03
                                                          },
                                                          {
-                                                             "date":  "26-11말",
-                                                             "value":  28.19
+                                                             "date":  "26-11-04",
+                                                             "value":  16.61
+                                                         },
+                                                         {
+                                                             "date":  "26-11-17",
+                                                             "value":  25.46
+                                                         },
+                                                         {
+                                                             "date":  "26-11-30",
+                                                             "value":  21.96
+                                                         },
+                                                         {
+                                                             "date":  "26-12-02",
+                                                             "value":  18.38
                                                          }
                                                      ],
                                          "zones":  [
@@ -975,14 +1114,14 @@ window.MARKET_DATA = {
                                                            "status":  "보통 · 경계",
                                                            "light":  "yellow",
                                                            "meaning":  "일반적인 등락 · 정기 적립식 적합",
-                                                           "current":  false
+                                                           "current":  true
                                                        },
                                                        {
                                                            "range":  "25 초과",
                                                            "status":  "공포 · 고변동",
                                                            "light":  "red",
                                                            "meaning":  "단기 급락 위험 / 장기 분할매수 기회 공존",
-                                                           "current":  true
+                                                           "current":  false
                                                        }
                                                    ],
                                          "beneficiaries":  {
@@ -1011,63 +1150,135 @@ window.MARKET_DATA = {
                                      {
                                          "id":  "oil",
                                          "name":  "WTI 국제유가",
-                                         "value":  "$83.40",
-                                         "numValue":  83.4,
+                                         "value":  "$87.16",
+                                         "numValue":  87.16,
                                          "unit":  "달러",
-                                         "prev":  "$78.90",
-                                         "delta":  "+$4.50",
-                                         "period":  "최신 선물",
+                                         "prev":  "$86.41",
+                                         "delta":  "+$0.75",
+                                         "period":  "Yahoo 1Y",
                                          "light":  "red",
-                                         "tag":  "물가 자극 경계",
-                                         "impact":  "중동·항로 긴장으로 $80 돌파 · 에너지주 강세, 물가 부담",
-                                         "verdictHeadline":  "국제유가가 $83선을 넘어 물가(CPI)와 연준 금리 부담을 다시 키우고 있어요.",
+                                         "tag":  "$85 돌파 · 물가 자극",
+                                         "impact":  "$85 돌파 · 인플레 재자극, 에너지(XLE) 유리·기술주 부담",
+                                         "verdictHeadline":  "WTI $87.16 — $85 돌파 · 인플레 재자극, 에너지(XLE) 유리·기술주 부담",
                                          "targetLine":  75,
                                          "targetLabel":  "물가 안정선 $75",
                                          "nextRelease":  "매주 수요일 23:30 · 미 에너지정보청(EIA) 원유재고",
                                          "history":  [
                                                          {
-                                                             "date":  "26-01",
-                                                             "value":  71.2
+                                                             "date":  "25-12-02",
+                                                             "value":  58.64
                                                          },
                                                          {
-                                                             "date":  "26-02",
-                                                             "value":  73.5
+                                                             "date":  "25-12-15",
+                                                             "value":  56.82
                                                          },
                                                          {
-                                                             "date":  "26-03",
-                                                             "value":  70.8
+                                                             "date":  "25-12-29",
+                                                             "value":  58.08
                                                          },
                                                          {
-                                                             "date":  "26-04",
-                                                             "value":  74.1
+                                                             "date":  "26-01-12",
+                                                             "value":  59.5
                                                          },
                                                          {
-                                                             "date":  "26-05",
-                                                             "value":  72.4
+                                                             "date":  "26-01-26",
+                                                             "value":  60.63
                                                          },
                                                          {
-                                                             "date":  "26-06",
-                                                             "value":  75.8
+                                                             "date":  "26-02-06",
+                                                             "value":  63.55
                                                          },
                                                          {
-                                                             "date":  "26-07",
-                                                             "value":  77.2
+                                                             "date":  "26-02-20",
+                                                             "value":  66.39
                                                          },
                                                          {
-                                                             "date":  "26-08",
-                                                             "value":  74.9
+                                                             "date":  "26-03-05",
+                                                             "value":  81.01
                                                          },
                                                          {
-                                                             "date":  "26-09",
-                                                             "value":  76.4
+                                                             "date":  "26-03-18",
+                                                             "value":  96.32
                                                          },
                                                          {
-                                                             "date":  "26-10",
-                                                             "value":  78.9
+                                                             "date":  "26-03-31",
+                                                             "value":  101.38
                                                          },
                                                          {
-                                                             "date":  "26-11",
-                                                             "value":  83.4
+                                                             "date":  "26-04-14",
+                                                             "value":  91.28
+                                                         },
+                                                         {
+                                                             "date":  "26-04-27",
+                                                             "value":  96.37
+                                                         },
+                                                         {
+                                                             "date":  "26-05-08",
+                                                             "value":  95.42
+                                                         },
+                                                         {
+                                                             "date":  "26-05-21",
+                                                             "value":  96.35
+                                                         },
+                                                         {
+                                                             "date":  "26-06-04",
+                                                             "value":  93.04
+                                                         },
+                                                         {
+                                                             "date":  "26-06-17",
+                                                             "value":  76.79
+                                                         },
+                                                         {
+                                                             "date":  "26-07-01",
+                                                             "value":  68.58
+                                                         },
+                                                         {
+                                                             "date":  "26-07-15",
+                                                             "value":  79.6
+                                                         },
+                                                         {
+                                                             "date":  "26-07-28",
+                                                             "value":  79.26
+                                                         },
+                                                         {
+                                                             "date":  "26-08-10",
+                                                             "value":  82.13
+                                                         },
+                                                         {
+                                                             "date":  "26-08-21",
+                                                             "value":  87.06
+                                                         },
+                                                         {
+                                                             "date":  "26-09-03",
+                                                             "value":  91.3
+                                                         },
+                                                         {
+                                                             "date":  "26-09-17",
+                                                             "value":  101.91
+                                                         },
+                                                         {
+                                                             "date":  "26-09-30",
+                                                             "value":  90.42
+                                                         },
+                                                         {
+                                                             "date":  "26-10-13",
+                                                             "value":  94.14
+                                                         },
+                                                         {
+                                                             "date":  "26-10-26",
+                                                             "value":  101.76
+                                                         },
+                                                         {
+                                                             "date":  "26-11-06",
+                                                             "value":  90.83
+                                                         },
+                                                         {
+                                                             "date":  "26-11-19",
+                                                             "value":  83.21
+                                                         },
+                                                         {
+                                                             "date":  "26-12-03",
+                                                             "value":  87.16
                                                          }
                                                      ],
                                          "zones":  [
@@ -1119,63 +1330,135 @@ window.MARKET_DATA = {
                                      {
                                          "id":  "us10y",
                                          "name":  "미국 10년물 국채금리",
-                                         "value":  "4.85%",
-                                         "numValue":  4.85,
+                                         "value":  "5.08%",
+                                         "numValue":  5.08,
                                          "unit":  "%",
-                                         "prev":  "4.94%",
-                                         "delta":  "-0.09%p",
-                                         "period":  "장기 금리",
-                                         "light":  "yellow",
-                                         "tag":  "5% 경계 · 진정 시도",
-                                         "impact":  "5% 위협 후 4.85%로 소폭 하락 · 장기채(TLT) 반등 여지",
-                                         "verdictHeadline":  "10년물 금리가 5% 턱밑에서 내려오며 장기국채(TLT)에 숨통이 트였어요.",
+                                         "prev":  "5.05%",
+                                         "delta":  "+0.03%p",
+                                         "period":  "Yahoo 1Y",
+                                         "light":  "red",
+                                         "tag":  "5% 돌파 · 금리 압박",
+                                         "impact":  "5.0% 돌파 · 장기채(TLT)·고밸류 기술주 압박, SGOV 유리",
+                                         "verdictHeadline":  "미국 10년물 5.08% — 5.0% 돌파 · 장기채(TLT)·고밸류 기술주 압박, SGOV 유리",
                                          "targetLine":  4.5,
                                          "targetLabel":  "증시 부담선 4.5%",
                                          "nextRelease":  "매일 미국 채권시장 마감 시 자동 반영",
                                          "history":  [
                                                          {
-                                                             "date":  "26-01",
-                                                             "value":  4.22
+                                                             "date":  "25-12-02",
+                                                             "value":  4.09
                                                          },
                                                          {
-                                                             "date":  "26-02",
+                                                             "date":  "25-12-15",
+                                                             "value":  4.18
+                                                         },
+                                                         {
+                                                             "date":  "25-12-29",
+                                                             "value":  4.12
+                                                         },
+                                                         {
+                                                             "date":  "26-01-12",
+                                                             "value":  4.19
+                                                         },
+                                                         {
+                                                             "date":  "26-01-26",
+                                                             "value":  4.21
+                                                         },
+                                                         {
+                                                             "date":  "26-02-06",
+                                                             "value":  4.21
+                                                         },
+                                                         {
+                                                             "date":  "26-02-20",
+                                                             "value":  4.09
+                                                         },
+                                                         {
+                                                             "date":  "26-03-05",
+                                                             "value":  4.15
+                                                         },
+                                                         {
+                                                             "date":  "26-03-18",
+                                                             "value":  4.26
+                                                         },
+                                                         {
+                                                             "date":  "26-03-31",
                                                              "value":  4.31
                                                          },
                                                          {
-                                                             "date":  "26-03",
-                                                             "value":  4.28
+                                                             "date":  "26-04-14",
+                                                             "value":  4.26
                                                          },
                                                          {
-                                                             "date":  "26-04",
-                                                             "value":  4.45
+                                                             "date":  "26-04-27",
+                                                             "value":  4.34
                                                          },
                                                          {
-                                                             "date":  "26-05",
-                                                             "value":  4.38
+                                                             "date":  "26-05-08",
+                                                             "value":  4.36
                                                          },
                                                          {
-                                                             "date":  "26-06",
-                                                             "value":  4.42
+                                                             "date":  "26-05-21",
+                                                             "value":  4.59
                                                          },
                                                          {
-                                                             "date":  "26-07",
+                                                             "date":  "26-06-04",
+                                                             "value":  4.48
+                                                         },
+                                                         {
+                                                             "date":  "26-06-17",
+                                                             "value":  4.46
+                                                         },
+                                                         {
+                                                             "date":  "26-07-01",
+                                                             "value":  4.47
+                                                         },
+                                                         {
+                                                             "date":  "26-07-15",
                                                              "value":  4.55
                                                          },
                                                          {
-                                                             "date":  "26-08",
-                                                             "value":  4.61
+                                                             "date":  "26-07-28",
+                                                             "value":  4.6
                                                          },
                                                          {
-                                                             "date":  "26-09",
-                                                             "value":  4.78
+                                                             "date":  "26-08-10",
+                                                             "value":  4.7
                                                          },
                                                          {
-                                                             "date":  "26-10",
-                                                             "value":  4.94
+                                                             "date":  "26-08-21",
+                                                             "value":  4.74
                                                          },
                                                          {
-                                                             "date":  "26-11",
-                                                             "value":  4.85
+                                                             "date":  "26-09-03",
+                                                             "value":  4.76
+                                                         },
+                                                         {
+                                                             "date":  "26-09-17",
+                                                             "value":  4.95
+                                                         },
+                                                         {
+                                                             "date":  "26-09-30",
+                                                             "value":  5.29
+                                                         },
+                                                         {
+                                                             "date":  "26-10-13",
+                                                             "value":  5.22
+                                                         },
+                                                         {
+                                                             "date":  "26-10-26",
+                                                             "value":  4.99
+                                                         },
+                                                         {
+                                                             "date":  "26-11-06",
+                                                             "value":  4.86
+                                                         },
+                                                         {
+                                                             "date":  "26-11-19",
+                                                             "value":  5.05
+                                                         },
+                                                         {
+                                                             "date":  "26-12-02",
+                                                             "value":  5.08
                                                          }
                                                      ],
                                          "zones":  [
@@ -1191,14 +1474,14 @@ window.MARKET_DATA = {
                                                            "status":  "고금리 경계",
                                                            "light":  "yellow",
                                                            "meaning":  "장기채 분할 매수 메리트 발생 · 성장주 변동성",
-                                                           "current":  true
+                                                           "current":  false
                                                        },
                                                        {
                                                            "range":  "4.9% 초과",
                                                            "status":  "금리 쇼크",
                                                            "light":  "red",
                                                            "meaning":  "주식 밸류에이션 급압박 · 단기채(SGOV) 피신",
-                                                           "current":  false
+                                                           "current":  true
                                                        }
                                                    ],
                                          "beneficiaries":  {
@@ -1226,12 +1509,12 @@ window.MARKET_DATA = {
                                      {
                                          "id":  "us2y",
                                          "name":  "미국 2년물 국채금리",
-                                         "value":  "4.62%",
-                                         "numValue":  4.62,
+                                         "value":  "4.84%",
+                                         "numValue":  4.84,
                                          "unit":  "%",
-                                         "prev":  "4.54%",
-                                         "delta":  "+0.08%p",
-                                         "period":  "단기 금리",
+                                         "prev":  "4.74%",
+                                         "delta":  "+0.10%p",
+                                         "period":  "FRED 26-12-01",
                                          "light":  "red",
                                          "tag":  "연준 금리 반영",
                                          "impact":  "12월 연준 인상 우려 선반영 · 단기채(SGOV·SHY) 이자 매력",
@@ -1241,48 +1524,60 @@ window.MARKET_DATA = {
                                          "nextRelease":  "매일 미국 채권시장 마감 시 자동 반영",
                                          "history":  [
                                                          {
-                                                             "date":  "26-01",
-                                                             "value":  3.98
+                                                             "date":  "25-11-17",
+                                                             "value":  3.6
                                                          },
                                                          {
-                                                             "date":  "26-02",
-                                                             "value":  4.05
+                                                             "date":  "25-12-17",
+                                                             "value":  3.49
                                                          },
                                                          {
-                                                             "date":  "26-03",
-                                                             "value":  4.02
+                                                             "date":  "26-01-20",
+                                                             "value":  3.6
                                                          },
                                                          {
-                                                             "date":  "26-04",
-                                                             "value":  4.18
+                                                             "date":  "26-02-19",
+                                                             "value":  3.47
                                                          },
                                                          {
-                                                             "date":  "26-05",
-                                                             "value":  4.12
+                                                             "date":  "26-03-20",
+                                                             "value":  3.88
                                                          },
                                                          {
-                                                             "date":  "26-06",
-                                                             "value":  4.2
+                                                             "date":  "26-04-20",
+                                                             "value":  3.72
                                                          },
                                                          {
-                                                             "date":  "26-07",
-                                                             "value":  4.3
+                                                             "date":  "26-05-19",
+                                                             "value":  4.13
                                                          },
                                                          {
-                                                             "date":  "26-08",
-                                                             "value":  4.36
+                                                             "date":  "26-06-18",
+                                                             "value":  4.19
                                                          },
                                                          {
-                                                             "date":  "26-09",
-                                                             "value":  4.48
+                                                             "date":  "26-07-21",
+                                                             "value":  4.26
                                                          },
                                                          {
-                                                             "date":  "26-10",
-                                                             "value":  4.54
+                                                             "date":  "26-08-19",
+                                                             "value":  4.19
                                                          },
                                                          {
-                                                             "date":  "26-11",
-                                                             "value":  4.62
+                                                             "date":  "26-09-18",
+                                                             "value":  4.76
+                                                         },
+                                                         {
+                                                             "date":  "26-10-20",
+                                                             "value":  4.79
+                                                         },
+                                                         {
+                                                             "date":  "26-11-19",
+                                                             "value":  4.76
+                                                         },
+                                                         {
+                                                             "date":  "26-12-01",
+                                                             "value":  4.84
                                                          }
                                                      ],
                                          "zones":  [
@@ -1332,63 +1627,75 @@ window.MARKET_DATA = {
                                      {
                                          "id":  "hy",
                                          "name":  "하이일드 신용스프레드",
-                                         "value":  "3.62%",
-                                         "numValue":  3.62,
+                                         "value":  "3.51%",
+                                         "numValue":  3.51,
                                          "unit":  "%",
-                                         "prev":  "3.47%",
-                                         "delta":  "+0.15%p",
-                                         "period":  "기업 부도위험",
+                                         "prev":  "3.60%",
+                                         "delta":  "-0.09%p",
+                                         "period":  "FRED 26-12-01",
                                          "light":  "green",
                                          "tag":  "신용 위기 없음",
                                          "impact":  "위기 경계선(5%) 아래 안정 · 폭락장보다 건전한 조정 신호",
-                                         "verdictHeadline":  "기업 부도 위험을 뜻하는 신용스프레드가 3.6%로 안정적이라 금융위기 징후는 없어요.",
+                                         "verdictHeadline":  "기업 부도 위험을 뜻하는 신용스프레드가 3.51%로 4% 미만 안정 구간입니다.",
                                          "targetLine":  5,
                                          "targetLabel":  "침체·위기 경계 5.0%",
                                          "nextRelease":  "매일 FRED(ICE BofA 지수) 자동 반영",
                                          "history":  [
                                                          {
-                                                             "date":  "26-01",
-                                                             "value":  3.15
+                                                             "date":  "25-12-04",
+                                                             "value":  2.88
                                                          },
                                                          {
-                                                             "date":  "26-02",
+                                                             "date":  "26-01-06",
+                                                             "value":  2.79
+                                                         },
+                                                         {
+                                                             "date":  "26-02-03",
+                                                             "value":  2.85
+                                                         },
+                                                         {
+                                                             "date":  "26-03-03",
                                                              "value":  3.08
                                                          },
                                                          {
-                                                             "date":  "26-03",
-                                                             "value":  3.22
+                                                             "date":  "26-04-01",
+                                                             "value":  3.16
                                                          },
                                                          {
-                                                             "date":  "26-04",
-                                                             "value":  3.35
+                                                             "date":  "26-04-30",
+                                                             "value":  2.83
                                                          },
                                                          {
-                                                             "date":  "26-05",
-                                                             "value":  3.18
+                                                             "date":  "26-05-29",
+                                                             "value":  2.72
                                                          },
                                                          {
-                                                             "date":  "26-06",
-                                                             "value":  3.12
+                                                             "date":  "26-06-26",
+                                                             "value":  2.83
                                                          },
                                                          {
-                                                             "date":  "26-07",
-                                                             "value":  3.25
+                                                             "date":  "26-07-27",
+                                                             "value":  2.81
                                                          },
                                                          {
-                                                             "date":  "26-08",
-                                                             "value":  3.31
+                                                             "date":  "26-08-25",
+                                                             "value":  2.7
                                                          },
                                                          {
-                                                             "date":  "26-09",
+                                                             "date":  "26-09-23",
+                                                             "value":  2.73
+                                                         },
+                                                         {
+                                                             "date":  "26-10-22",
                                                              "value":  3.4
                                                          },
                                                          {
-                                                             "date":  "26-10",
-                                                             "value":  3.47
+                                                             "date":  "26-11-20",
+                                                             "value":  3.76
                                                          },
                                                          {
-                                                             "date":  "26-11",
-                                                             "value":  3.62
+                                                             "date":  "26-12-01",
+                                                             "value":  3.51
                                                          }
                                                      ],
                                          "zones":  [
@@ -1430,7 +1737,7 @@ window.MARKET_DATA = {
                                                            "reason":  "시스템 붕괴 없는 장세에서는 인버스 장기 보유 불리"
                                                        },
                                          "actionChecklist":  [
-                                                                 "VIX가 28로 높아도 신용스프레드가 4% 미만이면 시스템 위기 아님",
+                                                                 "증시 변동성이 커져도 신용스프레드가 4% 미만이면 시스템 위기 아님",
                                                                  "패닉 셀링 대신 우량 지수(SPLG·VT·SCHD) 분할 매수 근거로 활용",
                                                                  "만약 5.0%를 급돌파하면 주식 비중을 줄이고 SGOV·TLT로 대피"
                                                              ]
@@ -1479,7 +1786,7 @@ window.MARKET_DATA = {
                                           "stage":  "전개 · 미국 경기 강세",
                                           "light":  "yellow",
                                           "title":  "3분기 GDP 4.3% + 실업률 4.1% 탄탄",
-                                          "desc":  "경기가 너무 강해 물가(3.8%)가 쉽게 꺾이지 않는 역설 발생"
+                                          "desc":  "경기가 너무 강해 물가(3.7%)가 쉽게 꺾이지 않는 역설 발생"
                                       },
                                       {
                                           "step":  "3",
@@ -1567,175 +1874,211 @@ window.MARKET_DATA = {
                                   ],
                   "globalSummary":  [
                                         {
-                                            "topic":  "관세·무역",
-                                            "light":  "red",
-                                            "text":  "미국 무역법 301조(중국·EU 겨냥) 관세 추진으로 반도체·글로벌 공급망 부담 확대"
+                                            "topic":  "AI·빅테크",
+                                            "light":  "yellow",
+                                            "text":  "[연합뉴스 12.03 11:15] \"앨리스 황, 엔비디아에 정부관계 일자리 요청했다\""
                                         },
                                         {
-                                            "topic":  "물가·금리",
-                                            "light":  "red",
-                                            "text":  "근원 PCE 물가 반등으로 12월 FOMC 0.25%p 추가 인상 경계감 고조"
+                                            "topic":  "AI·빅테크",
+                                            "light":  "yellow",
+                                            "text":  "[연합뉴스 12.03 10:18] 美국방부 고위인사 \"엔비디아는 미국의 최고 보배\" 엄호"
                                         },
                                         {
-                                            "topic":  "자금 흐름",
-                                            "light":  "green",
-                                            "text":  "AI·반도체 차익실현 자금이 배당주(SCHD)·초단기채(SGOV)·장기국채(TLT)로 이동"
+                                            "topic":  "AI·빅테크",
+                                            "light":  "yellow",
+                                            "text":  "[연합뉴스 12.03 10:09] 美하원 외교위원장 \"엔비디아 법무총괄 진술, 젠슨황과 배치돼\""
                                         }
                                     ],
                   "globalNews":  [
                                      {
-                                         "id":  "g1",
-                                         "title":  "백악관, 중국·EU 겨냥 무역법 301조 광범위 관세 추진",
-                                         "source":  "Bloomberg",
-                                         "publishedAt":  "11.25 22:10",
-                                         "sentiment":  "negative",
-                                         "impactLevel":  "높음",
-                                         "summary":  "주요 교역국 관세 확대로 공급망 비용과 물가 압력 재자극 우려",
-                                         "digest":  {
-                                                        "what":  "미국 행정부가 중국·EU 등 주요 교역국의 과잉생산을 겨냥해 무역법 301조 기반의 광범위한 추가 관세 도입을 검토하고 있습니다.",
-                                                        "impact":  "해외 생산·부품 의존도가 높은 반도체(SOXX·SMH)와 빅테크(QQQM)의 마진 압박 및 물가 재상승 우려로 작용했습니다.",
-                                                        "action":  "관세 대상 품목이 확정되기 전까지 반도체·3배 레버리지(TQQQ) 추격 매수를 피하고 현금 비중을 유지하세요."
-                                                    },
-                                         "affectedEtfs":  [
-                                                              "SOXX",
-                                                              "SMH",
-                                                              "QQQM",
-                                                              "TQQQ"
-                                                          ],
-                                         "url":  "https://www.bloomberg.com/search?query=Section%20301%20tariffs%20Federal%20Reserve%20stocks"
-                                     },
-                                     {
-                                         "id":  "g2",
-                                         "title":  "미국 10월 근원 PCE 물가 3년 만에 최고… 12월 금리 인상 경계",
-                                         "source":  "Reuters",
-                                         "publishedAt":  "11.25 18:40",
-                                         "sentiment":  "negative",
-                                         "impactLevel":  "높음",
-                                         "summary":  "연준 목표(2%)를 크게 웃돈 물가 탓에 12월 0.25%p 인상 가능성 부상",
-                                         "digest":  {
-                                                        "what":  "연준이 가장 중시하는 근원 개인소비지출(PCE) 물가가 시장 예상치를 웃돌며 3년 만에 최고 수준을 기록했습니다.",
-                                                        "impact":  "금리 인하 기대가 꺾이며 고밸류 기술주(QQQ·QQQM)가 흔들리는 반면, 고금리 이자를 받는 초단기국채(SGOV) 매력은 커졌습니다.",
-                                                        "action":  "12월 10일 CPI와 12월 16일 FOMC 전까지 여유 달러는 SGOV에 파킹해 두고 우량주만 소액 분할 매수하세요."
-                                                    },
-                                         "affectedEtfs":  [
-                                                              "SGOV",
-                                                              "QQQM",
-                                                              "QQQ",
-                                                              "JEPI"
-                                                          ],
-                                         "url":  "https://news.google.com/search?q=%EB%A1%9C%EC%9D%B4%ED%84%B0%20%EB%AF%B8%EA%B5%AD%20PCE%20%EB%AC%BC%EA%B0%80%20%EC%97%B0%EC%A4%80%2012%EC%9B%94%20%EA%B8%88%EB%A6%AC\u0026hl=ko\u0026gl=KR\u0026ceid=KR:ko"
-                                     },
-                                     {
-                                         "id":  "g3",
-                                         "title":  "미국 3분기 GDP 성장률 4.3%로 대폭 상향… 경기 침체 우려 해소",
-                                         "source":  "WSJ",
-                                         "publishedAt":  "11.25 21:30",
-                                         "sentiment":  "positive",
-                                         "impactLevel":  "높음",
-                                         "summary":  "강한 소비와 기업 투자 확인으로 S\u0026P 500 대형주 실적 기초체력 입증",
-                                         "digest":  {
-                                                        "what":  "미국 3분기 실질 GDP 성장률 수정치가 기존 3.4%에서 4.3%로 크게 상향되며 탄탄한 내수 소비와 기업 투자를 확인했습니다.",
-                                                        "impact":  "경기 침체로 인한 증시 붕괴 가능성을 낮춰주며, S\u0026P 500(SPLG·VOO)과 미국 전체주식(VTI)의 중장기 우상향 근거를 강화했습니다.",
-                                                        "action":  "단기 변동성에 흔들려 전량 매도하기보다 SPLG·VOO 같은 대표 지수 적립식 분할 매수를 유지하기 좋은 근거입니다."
-                                                    },
-                                         "affectedEtfs":  [
-                                                              "SPLG",
-                                                              "VOO",
-                                                              "VTI",
-                                                              "SCHD"
-                                                          ],
-                                         "url":  "https://news.google.com/search?q=WSJ%20%EB%AF%B8%EA%B5%AD%203%EB%B6%84%EA%B8%B0%20GDP%20%EC%84%B1%EC%9E%A5%EB%A5%A0%20%EC%88%98%EC%A0%95%EC%B9%98\u0026hl=ko\u0026gl=KR\u0026ceid=KR:ko"
-                                     },
-                                     {
-                                         "id":  "g4",
-                                         "title":  "기술주 급락 속 미 국채 안전자산 유입… 10년물 금리 4.84%대 하락",
-                                         "source":  "CNBC",
-                                         "publishedAt":  "11.25 06:20",
-                                         "sentiment":  "positive",
-                                         "impactLevel":  "보통",
-                                         "summary":  "주식 회피 자금이 국채로 몰리며 장기채(TLT) 가격 반등 · 방어력 확인",
-                                         "digest":  {
-                                                        "what":  "나스닥과 기술주가 크게 출렁이자 위험을 피하려는 글로벌 기관 자금이 미국 국채로 유입되며 10년물 금리가 4.84%대로 내려왔습니다.",
-                                                        "impact":  "채권 금리가 하락하면 채권 가격은 오르므로, 장기국채 ETF(TLT)가 주식 하락장의 손실을 완충하는 안전판 역할을 했습니다.",
-                                                        "action":  "주식 100% 구성이 불안하다면 연 4.4%대 월이자도 나오는 TLT나 초단기 SGOV를 15~25% 섞어두세요."
-                                                    },
-                                         "affectedEtfs":  [
-                                                              "TLT",
-                                                              "SGOV",
-                                                              "GLD"
-                                                          ],
-                                         "url":  "https://news.google.com/search?q=CNBC%20%EB%AF%B8%EA%B5%AD%2010%EB%85%84%EB%AC%BC%20%EA%B5%AD%EC%B1%84%20%EA%B8%88%EB%A6%AC%20TLT\u0026hl=ko\u0026gl=KR\u0026ceid=KR:ko"
-                                     },
-                                     {
-                                         "id":  "g5",
-                                         "title":  "빅테크 AI 투자 수익성 재평가… 반도체 이탈, 배당·가치주 순환매",
-                                         "source":  "Financial Times",
-                                         "publishedAt":  "11.24 23:15",
+                                         "id":  "cf-news-1",
+                                         "title":  "\"앨리스 황, 엔비디아에 정부관계 일자리 요청했다\"",
+                                         "source":  "연합뉴스",
+                                         "publishedAt":  "12.03 11:15",
+                                         "publishedTs":  1796264159000,
                                          "sentiment":  "neutral",
-                                         "impactLevel":  "높음",
-                                         "summary":  "AI 설비투자 회수 속도 논란 속 현금흐름 우량 배당 ETF(SCHD) 강세",
+                                         "impactLevel":  "보통",
+                                         "summary":  "엔비디아 젠슨 황 최고경영자(CE0)와 내연 관계로 중국 스파이 의혹을 받는 메가스피드의 앨리스 황이 황 CE...",
                                          "digest":  {
-                                                        "what":  "빅테크 기업들의 막대한 AI 인프라 투자가 단기 이익으로 얼마나 빠르게 이어질지 의구심이 커지며 기술주 차익실현이 진행 중입니다.",
-                                                        "impact":  "반도체(SOXX·SMH)에서는 단기 자금이 빠져나간 반면, PER이 낮고 배당을 꾸준히 늘리는 SCHD와 월배당 JEPI는 견조한 흐름입니다.",
-                                                        "action":  "기술주 비중이 과도하다면 이번 기회에 SCHD·JEPI 같은 배당·방어 자산으로 균형을 맞추는 리밸런싱을 검토하세요."
+                                                        "what":  "엔비디아 젠슨 황 최고경영자(CE0)와 내연 관계로 중국 스파이 의혹을 받는 메가스피드의 앨리스 황이 황 CE...",
+                                                        "impact":  "단기 매물 소화 과정에서 NVDA·SOXX·SMH 등락폭이 확대될 수 있습니다.",
+                                                        "action":  "200일선 지지 여부를 확인하며 3회 이상 나눠 진입하는 전략이 안전합니다."
                                                     },
                                          "affectedEtfs":  [
-                                                              "SCHD",
+                                                              "NVDA",
                                                               "SOXX",
                                                               "SMH",
-                                                              "JEPQ"
+                                                              "QQQM"
                                                           ],
-                                         "url":  "https://news.google.com/search?q=FT%20AI%20%ED%88%AC%EC%9E%90%20%EC%88%98%EC%9D%B5%EC%84%B1%20%EB%B0%98%EB%8F%84%EC%B2%B4%20%EA%B0%80%EC%B9%98%EC%A3%BC%20%EC%88%9C%ED%99%98%EB%A7%A4\u0026hl=ko\u0026gl=KR\u0026ceid=KR:ko"
+                                         "url":  "https://www.yna.co.kr/view/AKR20261203085300009"
                                      },
                                      {
-                                         "id":  "g6",
-                                         "title":  "원/달러 환율 1,343원대 안정… 연중 고점 대비 하락해 분할 환전 유리",
-                                         "source":  "연합인포맥스",
-                                         "publishedAt":  "11.25 15:40",
+                                         "id":  "cf-news-4",
+                                         "title":  "美국방부 고위인사 \"엔비디아는 미국의 최고 보배\" 엄호",
+                                         "source":  "연합뉴스",
+                                         "publishedAt":  "12.03 10:18",
+                                         "publishedTs":  1796260738000,
+                                         "sentiment":  "neutral",
+                                         "impactLevel":  "보통",
+                                         "summary":  "미국 국방부의 고위 관리가 오픈 소스 인공지능(AI) 분야에서 중국과 경쟁하려면 엔비디아의 역할이 중요하다면서...",
+                                         "digest":  {
+                                                        "what":  "미국 국방부의 고위 관리가 오픈 소스 인공지능(AI) 분야에서 중국과 경쟁하려면 엔비디아의 역할이 중요하다면서...",
+                                                        "impact":  "단기 매물 소화 과정에서 NVDA·SOXX·SMH 등락폭이 확대될 수 있습니다.",
+                                                        "action":  "200일선 지지 여부를 확인하며 3회 이상 나눠 진입하는 전략이 안전합니다."
+                                                    },
+                                         "affectedEtfs":  [
+                                                              "NVDA",
+                                                              "SOXX",
+                                                              "SMH",
+                                                              "QQQM"
+                                                          ],
+                                         "url":  "https://www.yna.co.kr/view/AKR20261203067000009"
+                                     },
+                                     {
+                                         "id":  "cf-news-5",
+                                         "title":  "美하원 외교위원장 \"엔비디아 법무총괄 진술, 젠슨황과 배치돼\"",
+                                         "source":  "연합뉴스",
+                                         "publishedAt":  "12.03 10:09",
+                                         "publishedTs":  1796260153000,
+                                         "sentiment":  "neutral",
+                                         "impactLevel":  "보통",
+                                         "summary":  "엔비디아 법무총괄 임원이 미국 하원의 비공개 청문회에서 젠슨 황 최고경영자(CEO)의 증언과 배치되는...",
+                                         "digest":  {
+                                                        "what":  "엔비디아 법무총괄 임원이 미국 하원의 비공개 청문회에서 젠슨 황 최고경영자(CEO)의 증언과 배치되는...",
+                                                        "impact":  "단기 매물 소화 과정에서 NVDA·SOXX·SMH 등락폭이 확대될 수 있습니다.",
+                                                        "action":  "200일선 지지 여부를 확인하며 3회 이상 나눠 진입하는 전략이 안전합니다."
+                                                    },
+                                         "affectedEtfs":  [
+                                                              "NVDA",
+                                                              "SOXX",
+                                                              "SMH",
+                                                              "QQQM"
+                                                          ],
+                                         "url":  "https://www.yna.co.kr/view/AKR20261203063400091"
+                                     },
+                                     {
+                                         "id":  "cf-news-6",
+                                         "title":  "합병 앞둔 스페이스X·테슬라, 테라팹서 이미 \u0027한 회사\u0027",
+                                         "source":  "연합뉴스",
+                                         "publishedAt":  "12.03 09:46",
+                                         "publishedTs":  1796258807000,
+                                         "sentiment":  "neutral",
+                                         "impactLevel":  "보통",
+                                         "summary":  "일론 머스크가 스페이스X와 테슬라의 합작 반도체 프로젝트 \u0027테라팹\u0027에서 이미 양사의 경계를 허물고 있으나 핵심...",
+                                         "digest":  {
+                                                        "what":  "일론 머스크가 스페이스X와 테슬라의 합작 반도체 프로젝트 \u0027테라팹\u0027에서 이미 양사의 경계를 허물고 있으나 핵심...",
+                                                        "impact":  "단기 매물 소화 과정에서 QQQM·MSFT·AAPL 등락폭이 확대될 수 있습니다.",
+                                                        "action":  "200일선 지지 여부를 확인하며 3회 이상 나눠 진입하는 전략이 안전합니다."
+                                                    },
+                                         "affectedEtfs":  [
+                                                              "QQQM",
+                                                              "MSFT",
+                                                              "AAPL",
+                                                              "GOOGL"
+                                                          ],
+                                         "url":  "https://www.yna.co.kr/view/AKR20261203053800009"
+                                     },
+                                     {
+                                         "id":  "cf-news-8",
+                                         "title":  "엔비디아 주춤한 사이 메타, 구글 AI칩 도입 추진…5년 장기계약",
+                                         "source":  "연합뉴스",
+                                         "publishedAt":  "12.03 09:06",
+                                         "publishedTs":  1796256374000,
+                                         "sentiment":  "neutral",
+                                         "impactLevel":  "보통",
+                                         "summary":  "페이스북·인스타그램 운영사 메타가 구글 합작법인에서 인공지능(AI) 반도체를 빌리는 협상을 진행하는 ...",
+                                         "digest":  {
+                                                        "what":  "페이스북·인스타그램 운영사 메타가 구글 합작법인에서 인공지능(AI) 반도체를 빌리는 협상을 진행하는 ...",
+                                                        "impact":  "단기 매물 소화 과정에서 NVDA·SOXX·SMH 등락폭이 확대될 수 있습니다.",
+                                                        "action":  "200일선 지지 여부를 확인하며 3회 이상 나눠 진입하는 전략이 안전합니다."
+                                                    },
+                                         "affectedEtfs":  [
+                                                              "NVDA",
+                                                              "SOXX",
+                                                              "SMH",
+                                                              "QQQM"
+                                                          ],
+                                         "url":  "https://www.yna.co.kr/view/AKR20261203035400091"
+                                     },
+                                     {
+                                         "id":  "cf-news-11",
+                                         "title":  "버핏 “내가 죽으면 주가 오를 것” 예언했는데…버크셔해서웨이, 안정적 보합",
+                                         "source":  "매일경제",
+                                         "publishedAt":  "12.03 08:31",
+                                         "publishedTs":  1796254295000,
                                          "sentiment":  "positive",
                                          "impactLevel":  "보통",
-                                         "summary":  "1년 범위 중 하위 34% 구간 · 20일/60일 이평선 아래로 달러 확보 부담 완화",
+                                         "summary":  "‘오마하의 현인’ 워런 버핏의 별세 이후 첫 거래일인 2일(현지시간) 버크셔해서웨이(이하 버크셔) 주가는 큰 변동 없이 보합권에서 거래됐다. 버핏의 부재에도 시장이 비교적…",
                                          "digest":  {
-                                                        "what":  "달러 인덱스(104.1)가 숨 고르기에 들어가며 원/달러 환율이 연중 고점(1,412원) 대비 크게 낮아진 1,343원대에서 안정 흐름을 보이고 있습니다.",
-                                                        "impact":  "한국 투자자 입장에서는 달러 매입 단가 부담이 줄어들어, 지금 환전해 두면 추후 환율 반등 시 환차익 방어 효과도 기대할 수 있습니다.",
-                                                        "action":  "1,320~1,355원 구간에서는 매월 예정된 달러의 30% 이상을 꾸준히 분할 환전해 두기 좋은 타이밍입니다."
+                                                        "what":  "‘오마하의 현인’ 워런 버핏의 별세 이후 첫 거래일인 2일(현지시간) 버크셔해서웨이(이하 버크셔) 주가는 큰 변동 없이 보합권에서 거래됐다. 버핏의 부재에도 시장이 비교적 안정적인..",
+                                                        "impact":  "SPLG·VOO·QQQM의 실적·수급 전망에 우호적인 흐름입니다.",
+                                                        "action":  "기존 적립식 투자 원칙을 지키며 관련 종목 신호등 점수를 함께 확인하세요."
                                                     },
                                          "affectedEtfs":  [
                                                               "SPLG",
                                                               "VOO",
-                                                              "SGOV"
+                                                              "QQQM"
                                                           ],
-                                         "url":  "https://news.google.com/search?q=%EC%9B%90%EB%8B%AC%EB%9F%AC%20%ED%99%98%EC%9C%A8%20%EB%8B%AC%EB%9F%AC%EC%9D%B8%EB%8D%B1%EC%8A%A4%20%EB%AF%B8%EA%B5%AD%EC%A3%BC%EC%8B%9D%20%ED%99%98%EC%A0%84\u0026hl=ko\u0026gl=KR\u0026ceid=KR:ko"
+                                         "url":  "https://www.mk.co.kr/news/world/12224698"
+                                     },
+                                     {
+                                         "id":  "cf-news-12",
+                                         "title":  "11시간 조사에 ‘모르쇠’ 일관한 젠슨 황…트럼프는 엔비디아 지분 취득 거론",
+                                         "source":  "매일경제",
+                                         "publishedAt":  "12.02 21:41",
+                                         "publishedTs":  1796215310000,
+                                         "sentiment":  "neutral",
+                                         "impactLevel":  "보통",
+                                         "summary":  "젠슨 황 美의회 청문회 출석 황, 반도체 中 우회반출 부인 “앨리스 황 첩자라 생각 안해” 금지업체 거래 등 의혹 남아 트럼프, 여전히 젠슨 황 두둔 지분 취득 거론에 주…",
+                                         "digest":  {
+                                                        "what":  "젠슨 황 美의회 청문회 출석 황, 반도체 中 우회반출 부인 “앨리스 황 첩자라 생각 안해” 금지업체 거래 등 의혹 남아 트럼프, 여전히 젠슨 황 두둔 지분 취득 거론에 주가 반등중..",
+                                                        "impact":  "단기 매물 소화 과정에서 NVDA·SOXX·SMH 등락폭이 확대될 수 있습니다.",
+                                                        "action":  "200일선 지지 여부를 확인하며 3회 이상 나눠 진입하는 전략이 안전합니다."
+                                                    },
+                                         "affectedEtfs":  [
+                                                              "NVDA",
+                                                              "SOXX",
+                                                              "SMH",
+                                                              "QQQM"
+                                                          ],
+                                         "url":  "https://www.mk.co.kr/news/world/12224466"
                                      }
                                  ],
                   "calendar":  [
                                    {
-                                       "date":  "12.04 (금)",
-                                       "dDay":  "D-8",
-                                       "event":  "미국 11월 고용보고서",
-                                       "importance":  "높음",
-                                       "note":  "고용 둔화 시 금리 인상 부담 완화"
-                                   },
-                                   {
-                                       "date":  "12.10 (목)",
-                                       "dDay":  "D-14",
-                                       "event":  "미국 11월 소비자물가(CPI)",
+                                       "dDay":  "D-1",
+                                       "date":  "12.04 (금) 22:30",
+                                       "event":  "미국 11월 고용보고서 (BLS 공식)",
                                        "importance":  "매우 높음",
-                                       "note":  "3.8% 물가 진정 여부가 핵심 분수령"
+                                       "note":  "미 노동통계국 실업률·비농업 고용 발표"
                                    },
                                    {
-                                       "date":  "12.16 (수)",
-                                       "dDay":  "D-20",
-                                       "event":  "12월 FOMC 금리 결정",
+                                       "dDay":  "D-7",
+                                       "date":  "12.10 (목) 04:00",
+                                       "event":  "12월 FOMC 금리 결정·점도표 (연준 공식)",
                                        "importance":  "매우 높음",
-                                       "note":  "25bp 인상 여부와 내년 금리 경로 발표"
+                                       "note":  "미국 현지 12.09(수) 14:00 ET 기준금리·경제전망 발표"
                                    },
                                    {
+                                       "dDay":  "D-7",
+                                       "date":  "12.10 (목) 22:30",
+                                       "event":  "미국 11월 소비자물가 CPI (BLS 공식)",
+                                       "importance":  "매우 높음",
+                                       "note":  "미 노동통계국 11월 소비자물가지수 발표"
+                                   },
+                                   {
+                                       "dDay":  "D-15",
                                        "date":  "12.18 (금)",
-                                       "dDay":  "D-22",
-                                       "event":  "네 마녀의 날 (만기일)",
-                                       "importance":  "보통",
-                                       "note":  "선물·옵션 동시 만기로 장중 변동성 확대"
+                                       "event":  "네 마녀의 날 (선물·옵션 만기)",
+                                       "importance":  "높음",
+                                       "note":  "미국 주가지수 선물·옵션 동시 만기일"
+                                   },
+                                   {
+                                       "dDay":  "D-20",
+                                       "date":  "12.23 (수) 22:30",
+                                       "event":  "미국 11월 PCE 물가 (BEA 공식)",
+                                       "importance":  "매우 높음",
+                                       "note":  "미 상무부 경제분석국 개인소득·지출 물가 발표"
                                    }
                                ]
               },
@@ -3448,7 +3791,7 @@ window.MARKET_DATA = {
                                       "url":  "https://news.google.com/search?q=TLT%20%EC%9B%94%EB%B0%B0%EB%8B%B9%20%EC%9E%A5%EA%B8%B0%EC%B1%84%20%ED%88%AC%EC%9E%90\u0026hl=ko\u0026gl=KR\u0026ceid=KR:ko"
                                   },
                                   {
-                                      "title":  "물가 3.8% 고착화와 12월 인상 경계, 채권 반등폭 제한",
+                                      "title":  "물가 3.7% 고착화와 12월 인상 경계, 채권 반등폭 제한",
                                       "source":  "거시경제",
                                       "publishedAt":  "11.24 10:15",
                                       "sentiment":  "negative",
@@ -3924,7 +4267,7 @@ window.MARKET_DATA = {
                      "strategy":  "포트폴리오 5~10% 분산",
                      "entryRatio":  "1회 20%",
                      "riskLevel":  2,
-                     "compareTip":  "이자는 없지만 물가(3.8%)·관세 불안을 방어하는 보험 역할로 소량 보유하세요.",
+                     "compareTip":  "이자는 없지만 물가(3.7%)·관세 불안을 방어하는 보험 역할로 소량 보유하세요.",
                      "actionSummary":  "단기 차익실현 조정 중. 인플레이션·관세 방어용 소액 분산이 적절해요.",
                      "breakdown":  {
                                        "valuation":  62,
@@ -3934,7 +4277,7 @@ window.MARKET_DATA = {
                                    },
                      "bullFactors":  [
                                          "고점 대비 -7.3% 건강한 조정 구간",
-                                         "물가 3.8% · 관세 갈등 속 헤지 가치",
+                                         "물가 3.7% · 관세 갈등 속 헤지 가치",
                                          "각국 중앙은행 금 매수 기조 유지"
                                      ],
                      "bearFactors":  [
@@ -5598,7 +5941,7 @@ window.MARKET_DATA = {
                                       "url":  "https://news.google.com/search?q=IEF%20%EB%AF%B8%EA%B5%AD%20%EC%A4%91%EA%B8%B0%EA%B5%AD%EC%B1%84%20TLT%20%EB%B9%84%EA%B5%90\u0026hl=ko\u0026gl=KR\u0026ceid=KR:ko"
                                   },
                                   {
-                                      "title":  "물가 3.8% 고착화 속 중기 듀레이션 분산 전략 추천",
+                                      "title":  "물가 3.7% 고착화 속 중기 듀레이션 분산 전략 추천",
                                       "source":  "채권 전략",
                                       "publishedAt":  "11.24 11:30",
                                       "sentiment":  "positive",
@@ -16481,4 +16824,4 @@ window.MARKET_DATA = {
                        "aum":  "$10.6B"
                    }
                ]
-};
+}

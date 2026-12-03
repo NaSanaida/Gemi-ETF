@@ -224,8 +224,31 @@
     hy: '신용등급이 낮은 기업이 국채보다 추가로 내는 이자 (4%↓ 신용 안정, 5%↑ 부도 위험 확대)'
   };
 
+  function computeIndicatorDelta(ind) {
+    if (!ind) return '-';
+    if (ind.id === 'fed') {
+      const cur = Number(ind.numValue);
+      const prev = parseFloat(String(ind.prev ?? '').replace(/[^0-9.\-]/g, ''));
+      if (Number.isFinite(cur) && Number.isFinite(prev)) {
+        const diff = Math.round((cur - prev) * 100) / 100;
+        if (Math.abs(diff) < 0.01) return '직전과 동일 (동결)';
+        return `${diff > 0 ? '+' : ''}${diff.toFixed(2)}%p`;
+      }
+      return '유효금리 기준';
+    }
+    const cur = Number(ind.numValue);
+    const prev = parseFloat(String(ind.prev ?? '').replace(/[^0-9.\-]/g, ''));
+    if (!Number.isFinite(cur) || !Number.isFinite(prev)) return ind.delta || '-';
+    const diff = Math.round((cur - prev) * 100) / 100;
+    if (ind.id === 'oil') return `${diff >= 0 ? '+' : '-'}$${Math.abs(diff).toFixed(2)}`;
+    if (ind.id === 'vix') return `${diff >= 0 ? '+' : ''}${diff.toFixed(2)}pt`;
+    if (ind.id === 'gdp' || ind.id === 'cpi' || ind.id === 'unemp') return `${diff >= 0 ? '+' : ''}${diff.toFixed(1)}%p`;
+    return `${diff >= 0 ? '+' : ''}${diff.toFixed(2)}%p`;
+  }
+
   function renderDetail() {
     const ind = marketData.macro.indicators.find((x) => x.id === currentId) || marketData.macro.indicators[0];
+    ind.delta = computeIndicatorDelta(ind);
     document.title = `${ind.name} 상세 분석 — 제미나이 경제`;
     $('#macroUpdatedLabel').textContent = marketData.meta.updatedLabel;
 
@@ -371,7 +394,7 @@
       }
     };
     const [qPack, fPack] = await Promise.all([
-      fetchJson(`${base}/?symbols=${encodeURIComponent('^VIX,CL=F,^TNX')}`),
+      fetchJson(`${base}/?symbols=${encodeURIComponent('^VIX,CL=F,^TNX')}&full=1`),
       fetchJson(`${base}/?macro=1`)
     ]);
     const inds = marketData.macro.indicators;
@@ -399,7 +422,12 @@
         vix.impact = v < 18 ? '18 미만 · 변동성 안정, 정기 분할 매수 적합' : v < 25 ? '18~24 구간 · 급락 공포 진정, 우량주 분할 매수' : '25 이상 · 급등락 구간, 레버리지 금지';
         vix.verdictHeadline = `VIX ${v} — ${vix.impact}`;
         vix.period = `실시간 (${todayShort.slice(3)})`;
-        setHist(vix, todayShort, v);
+        if (Array.isArray(q['^VIX'].history) && q['^VIX'].history.length >= 5) {
+          vix.history = q['^VIX'].history.map((p) => ({ date: p.date.slice(2), value: p.close }));
+        } else {
+          setHist(vix, todayShort, v);
+        }
+        vix.delta = computeIndicatorDelta(vix);
         syncZones(vix, v < 18 ? 0 : v < 25 ? 1 : 2);
         changed = true;
       }
@@ -409,12 +437,17 @@
         oil.value = `$${v.toFixed(2)}`;
         oil.numValue = v;
         if (q['CL=F'].prev) oil.prev = `$${q['CL=F'].prev.toFixed(2)}`;
+        oil.delta = computeIndicatorDelta(oil);
         oil.light = v <= 75 ? 'green' : v <= 84 ? 'yellow' : 'red';
         oil.tag = v <= 75 ? '물가 안정' : v <= 84 ? '경계 구간' : '$85 돌파 · 물가 자극';
         oil.impact = v <= 75 ? '$75 이하 · 물가 하향 기여, 성장주 유리' : v <= 84 ? '$76~84 · 인플레 경계, 에너지 일부 헤지' : '$85 돌파 · 인플레 재자극, 에너지(XLE) 유리·기술주 부담';
         oil.verdictHeadline = `WTI $${v.toFixed(2)} — ${oil.impact}`;
         oil.period = `실시간 (${todayShort.slice(3)})`;
-        setHist(oil, todayShort, v);
+        if (Array.isArray(q['CL=F'].history) && q['CL=F'].history.length >= 5) {
+          oil.history = q['CL=F'].history.map((p) => ({ date: p.date.slice(2), value: p.close }));
+        } else {
+          setHist(oil, todayShort, v);
+        }
         syncZones(oil, v <= 75 ? 0 : v <= 84 ? 1 : 2);
         changed = true;
       }
@@ -424,12 +457,17 @@
         tnx.value = `${v.toFixed(2)}%`;
         tnx.numValue = v;
         if (q['^TNX'].prev) tnx.prev = `${q['^TNX'].prev.toFixed(2)}%`;
+        tnx.delta = computeIndicatorDelta(tnx);
         tnx.light = v <= 4.2 ? 'green' : v < 5.0 ? 'yellow' : 'red';
         tnx.tag = v <= 4.2 ? '금리 안정' : v < 5.0 ? '고금리 경계' : '5% 돌파 · 금리 압박';
         tnx.impact = v <= 4.2 ? '4.2% 이하 · 성장주·장기채(TLT) 우호' : v < 5.0 ? '4.2~4.9% · 고금리 부담, 배당·단기채 병행' : '5.0% 돌파 · 장기채(TLT)·고밸류 기술주 압박, SGOV 유리';
         tnx.verdictHeadline = `미국 10년물 ${v.toFixed(2)}% — ${tnx.impact}`;
         tnx.period = `실시간 (${todayShort.slice(3)})`;
-        setHist(tnx, todayShort, v);
+        if (Array.isArray(q['^TNX'].history) && q['^TNX'].history.length >= 5) {
+          tnx.history = q['^TNX'].history.map((p) => ({ date: p.date.slice(2), value: p.close }));
+        } else {
+          setHist(tnx, todayShort, v);
+        }
         syncZones(tnx, v <= 4.2 ? 0 : v < 5.0 ? 1 : 2);
         changed = true;
       }
@@ -446,8 +484,11 @@
         ind.numValue = v;
         ind.value = fmt(v);
         if (Number.isFinite(Number(item.prev))) ind.prev = fmt(Math.round(Number(item.prev) * 100) / 100);
-        if (item.date) {
-          ind.period = `${item.date.slice(2, 7).replace('-', '.')} 발표 (${item.date.slice(5)})`;
+        ind.delta = computeIndicatorDelta(ind);
+        if (item.date) ind.period = `FRED ${item.date.slice(2, 10)}`;
+        if (Array.isArray(item.history) && item.history.length >= 2) {
+          ind.history = item.history;
+        } else if (item.date) {
           setHist(ind, item.date.slice(2, 10), v);
         }
         changed = true;
@@ -458,6 +499,8 @@
       applyF('unemp', fr.unemp, (v) => `${v.toFixed(1)}%`);
       applyF('gdp', fr.gdp, (v) => `${v.toFixed(1)}%`);
       applyF('cpi', fr.cpi, (v) => `${v.toFixed(1)}%`);
+      const fedInd = inds.find((x) => x.id === 'fed');
+      if (fedInd) fedInd.nextRelease = '12.10 (목) 04:00 KST (미국 12.09 수) · 12월 FOMC 금리 결정';
     }
     if (changed) {
       renderSwitcher();

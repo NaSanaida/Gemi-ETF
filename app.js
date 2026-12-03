@@ -443,17 +443,15 @@
     `;
   }
 
-  // 2) 공포·탐욕 반원형 계기판 SVG (0=극단 공포 ~ 100=극단 탐욕)
+  // 2) 공포·탐욕 반원형 계기판 SVG (CNN 공식 데이터 전용 · 미수신 시 추정 금지)
   function renderFearGreedGaugeSvg(score) {
-    const val = Math.max(0, Math.min(100, Number(score) || 50));
+    const valid = score != null && score !== '' && Number.isFinite(Number(score));
+    const val = valid ? Math.max(0, Math.min(100, Number(score))) : null;
     const W = 220;
     const H = 84;
     const cx = 110;
     const cy = 68;
     const r = 54;
-    const angleRad = Math.PI * (1 - val / 100);
-    const px = cx + r * Math.cos(angleRad);
-    const py = cy - r * Math.sin(angleRad);
 
     const arcPath = (startPct, endPct) => {
       const a1 = Math.PI * (1 - startPct / 100);
@@ -465,6 +463,23 @@
       return `M ${x1.toFixed(1)} ${y1.toFixed(1)} A ${r} ${r} 0 0 1 ${x2.toFixed(1)} ${y2.toFixed(1)}`;
     };
 
+    if (!valid) {
+      return `
+        <svg class="mini-viz-svg" viewBox="0 0 ${W} ${H}" width="100%" height="82" aria-hidden="true">
+          <path d="${arcPath(0, 28)}" fill="none" stroke="#f04452" stroke-width="10" stroke-linecap="round" opacity="0.28" />
+          <path d="${arcPath(31, 69)}" fill="none" stroke="#ff9f0a" stroke-width="10" stroke-linecap="round" opacity="0.25" />
+          <path d="${arcPath(72, 100)}" fill="none" stroke="#00c471" stroke-width="10" stroke-linecap="round" opacity="0.28" />
+          <text x="${cx}" y="${cy - 18}" text-anchor="middle" fill="var(--ink-3)" font-size="18" font-weight="800">-</text>
+          <text x="${cx}" y="${cy - 2}" text-anchor="middle" fill="var(--ink-3)" font-size="10.5" font-weight="700">CNN 미수신</text>
+          <text x="44" y="${H - 1}" text-anchor="middle" fill="var(--ink-3)" font-size="9.5">0 공포</text>
+          <text x="176" y="${H - 1}" text-anchor="middle" fill="var(--ink-3)" font-size="9.5">100 탐욕</text>
+        </svg>
+      `;
+    }
+
+    const angleRad = Math.PI * (1 - val / 100);
+    const px = cx + r * Math.cos(angleRad);
+    const py = cy - r * Math.sin(angleRad);
     const label = val <= 25 ? '극단 공포' : val <= 45 ? '공포' : val <= 55 ? '중립' : val <= 75 ? '탐욕' : '극단 탐욕';
     const valColor = val <= 25 ? '#f04452' : val <= 45 ? '#ff9f0a' : val <= 55 ? '#64748b' : '#00c471';
 
@@ -474,7 +489,7 @@
         <path d="${arcPath(31, 69)}" fill="none" stroke="#ff9f0a" stroke-width="10" stroke-linecap="round" opacity="0.65" />
         <path d="${arcPath(72, 100)}" fill="none" stroke="#00c471" stroke-width="10" stroke-linecap="round" opacity="0.88" />
         <circle cx="${px.toFixed(1)}" cy="${py.toFixed(1)}" r="7" fill="${valColor}" stroke="#fff" stroke-width="2.5" />
-        <text x="${cx}" y="${cy - 18}" text-anchor="middle" fill="${valColor}" font-size="20" font-weight="800">${val}</text>
+        <text x="${cx}" y="${cy - 18}" text-anchor="middle" fill="${valColor}" font-size="20" font-weight="800">${Math.round(val)}</text>
         <text x="${cx}" y="${cy - 2}" text-anchor="middle" fill="var(--ink-2)" font-size="10.5" font-weight="700">${label}</text>
         <text x="44" y="${H - 1}" text-anchor="middle" fill="var(--ink-3)" font-size="9.5">0 공포</text>
         <text x="176" y="${H - 1}" text-anchor="middle" fill="var(--ink-3)" font-size="9.5">100 탐욕</text>
@@ -511,7 +526,7 @@
           : meta.sourceMode === 'live'
             ? '15분 자동수집'
             : '기준 스냅샷';
-    $('#sourceModeBadge').textContent = `${sourceBase} · v44`;
+    $('#sourceModeBadge').textContent = `${sourceBase} · v46`;
     $('#heroHeadline').textContent = overview.headline || '우량 지수·배당 분할 매수';
     const subEl = $('#heroSubline');
     if (subEl) subEl.textContent = overview.subHeadline || '';
@@ -529,8 +544,12 @@
     const fxStroke = fx.light === 'green' ? '#00c471' : fx.light === 'yellow' ? '#ff9f0a' : '#f04452';
     const fxPosLabel = fx.percentile1Y <= 40 ? '저평가' : fx.percentile1Y <= 70 ? '중립' : '고점권';
 
-    // 2) 시장 심리(공포지수 + VIX) 시각화 데이터
-    const fgVal = overview.marketSentiment.fearGreed;
+    // 2) 시장 심리(CNN 공식 공포탐욕 + VIX) 시각화 데이터
+    const hasCnnOfficial = overview.marketSentiment.fearGreedSource === 'CNN 공식' && Number.isFinite(Number(overview.marketSentiment.fearGreed));
+    const fgVal = hasCnnOfficial ? Number(overview.marketSentiment.fearGreed) : null;
+    const fgSourceHint = hasCnnOfficial
+      ? `CNN 공식${overview.marketSentiment.fearGreedPrev != null ? ` · 전일 ${Math.round(overview.marketSentiment.fearGreedPrev)}` : ''}`
+      : 'CNN 공식 대기 (Worker v7)';
     const vixCur = Number(overview.marketSentiment.vix) || 20;
     const vixPrev = vixInd ? parseFloat(String(vixInd.prev).replace(/[^0-9.\-]/g, '')) || vixCur : vixCur;
     const vixDiff = +(vixCur - vixPrev).toFixed(1);
@@ -573,7 +592,7 @@
         </div>
       </button>
 
-      <!-- 카드 2: 시장 심리 (반원 계기판 + VIX 변동성 막대) -->
+      <!-- 카드 2: 시장 심리 (CNN 공식 반원 계기판 + VIX 변동성 막대) -->
       <button class="logic-cell viz-card" type="button" data-goto="macro-vix">
         <div class="logic-top">
           <span class="logic-label">2. 시장 심리</span>
@@ -584,8 +603,8 @@
         </div>
         <div class="vix-compare num">
           <div class="vix-compare-head">
-            <span>공포지수 VIX <strong>${vixCur}</strong></span>
-            <span class="${vixDiff > 0 ? 'bad' : 'good'}">${vixDiff > 0 ? '+' : ''}${vixDiff} (경계 20↑)</span>
+            <span>공포 VIX <strong>${vixCur}</strong> <small style="color:var(--ink-3); font-weight:500;">(${esc(fgSourceHint)})</small></span>
+            <span class="${vixDiff > 0 ? 'bad' : 'good'}">전일비 ${vixDiff > 0 ? '+' : ''}${vixDiff} · 경계 20</span>
           </div>
           <div class="ref-bar-track">
             <div class="ref-bar-fill" style="width:${vixBarPct}%; background:${vixCur >= 25 ? '#f04452' : vixCur >= 18 ? '#ff9f0a' : '#00c471'};"></div>
@@ -1058,7 +1077,7 @@
 
         <div class="verdict-banner ${etf.light}">
           <div>
-            <div class="verdict-banner-title">${esc(etf.actionBadge)} · 매력도 ${etf.score}점</div>
+            <div class="verdict-banner-title">${esc(etf.actionBadge)} · 자체 규칙 ${etf.score}점</div>
             <div class="verdict-banner-sub">${esc(etf.actionSummary)}</div>
           </div>
         </div>
@@ -1176,15 +1195,15 @@
         <div class="chart-stage" id="drawerChartStage"></div>
         <div class="kpi-trio num">
           <div class="kpi-item">
-            <span>배당수익률</span>
+            <span>배당수익률 (참고)</span>
             <strong>${esc(etf.dividendYield || '0.00%')}</strong>
           </div>
           <div class="kpi-item">
-            <span>${etf.assetType === 'stock' ? '시가총액' : '연 운용보수'}</span>
+            <span>${etf.assetType === 'stock' ? '시가총액 (참고)' : '연 운용보수 (참고)'}</span>
             <strong>${esc(etf.assetType === 'stock' ? (etf.marketCap || '-') : (etf.expenseRatio || '-'))}</strong>
           </div>
           <div class="kpi-item">
-            <span>${etf.assetType === 'stock' ? 'PER' : '예상 PER'}</span>
+            <span>${etf.assetType === 'stock' ? 'PER (참고)' : '예상 PER (참고)'}</span>
             <strong>${esc(etf.per || etf.forwardPE || '-')}</strong>
           </div>
         </div>
@@ -1297,7 +1316,7 @@
                   <span class="status-pill ${sm.cls}"><i class="sdot ${sm.cls}"></i>${sm.label}</span>
                   ${isGlobalWire ? `<span class="bb-badge">${esc(src)}</span>` : ''}
                 </div>
-                <span class="news-meta">${esc(src)} · ${esc(cleaned.publishedAt)}</span>
+                <span class="news-meta">${isGlobalWire ? `외신 번역 · ${esc(cleaned.publishedAt)}` : `${esc(src)} · ${esc(cleaned.publishedAt)}`}</span>
               </div>
               <div class="news-head-row">
                 <h4 class="news-title">${esc(cleaned.title)}</h4>
@@ -1710,7 +1729,7 @@
 
           <div class="kpi-trio num">
             <div class="kpi-item">
-              <span>20일 평균</span>
+              <span>20일 평균 (실거래)</span>
               <strong>${fx.ma20.toLocaleString('ko-KR')}원</strong>
             </div>
             <div class="kpi-item">
@@ -1718,8 +1737,8 @@
               <strong>${fx.dxy}</strong>
             </div>
             <div class="kpi-item">
-              <span>한미 금리차</span>
-              <strong>${fx.krUsRateGap}%p</strong>
+              <span>미국 10년물 국채</span>
+              <strong>${esc(state.data.macro?.indicators?.find((x) => x.id === 'us10y')?.value || '-')}</strong>
             </div>
           </div>
         </div>
@@ -1870,7 +1889,7 @@
                 <span class="ts-term">${esc(t.term)}</span>
                 <strong class="ts-ticker">${t.ticker}</strong>
               </div>
-              <div class="ts-meta num">배당 ${esc(t.yield)} · 위험 ${esc(t.risk)}</div>
+              <div class="ts-meta num">배당(참고) ${esc(t.yield)} · 위험 ${esc(t.risk)}</div>
               <div class="ts-role">${esc(t.role)}</div>
             </button>
           `
@@ -2004,7 +2023,7 @@
                 <span class="status-pill ${sm.cls}"><i class="sdot ${sm.cls}"></i>${sm.label}</span>
                 ${isGlobalWire ? `<span class="bb-badge">${esc(src)}</span>` : ''}
               </div>
-              <span class="news-meta">${esc(src)} · ${esc(n.publishedAt)}</span>
+              <span class="news-meta">${isGlobalWire ? `외신 번역 · ${esc(n.publishedAt)}` : `${esc(src)} · ${esc(n.publishedAt)}`}</span>
             </div>
             <div class="news-head-row">
               <h4 class="news-title">${esc(n.title)}</h4>
@@ -3019,11 +3038,13 @@
         ) {
           const serverNews = state.data.macro?.globalNews;
           const serverSummary = state.data.macro?.globalSummary;
-          const serverNewsTs = state.data.meta?.updatedAt ? new Date(state.data.meta.updatedAt).getTime() : 0;
+          const serverNewsTs = state.data.meta?.newsUpdatedAt ? new Date(state.data.meta.newsUpdatedAt).getTime() : 0;
           const cachedNewsTs = cached.meta?.newsUpdatedAt ? new Date(cached.meta.newsUpdatedAt).getTime() : 0;
+          const cachedHasNews = Array.isArray(cached.macro?.globalNews) && cached.macro.globalNews.length > 0;
           state.data = cached;
-          if (Array.isArray(serverNews) && serverNews.length && serverNewsTs > cachedNewsTs) {
+          if (Array.isArray(serverNews) && serverNews.length && (!cachedHasNews || serverNewsTs > cachedNewsTs)) {
             state.data.macro.globalNews = serverNews;
+            if (serverNewsTs > 0) state.data.meta.newsUpdatedAt = new Date(serverNewsTs).toISOString();
             if (Array.isArray(serverSummary) && serverSummary.length) {
               state.data.macro.globalSummary = serverSummary;
             }
@@ -3217,15 +3238,6 @@
     const ma200 = Math.round((maSlice.reduce((a, b) => a + b, 0) / maSlice.length) * 100) / 100;
     const ma200Diff = ma200 > 0 ? Math.round(((cur - ma200) / ma200) * 10000) / 100 : 0;
 
-    const pos = etf.news.filter((n) => n.sentiment === 'positive').length;
-    const neg = etf.news.filter((n) => n.sentiment === 'negative').length;
-    const newsScore = Math.min(95, Math.max(15, 50 + (pos - neg) * 12));
-    const valScore = Math.min(95, Math.max(25, Math.round(55 + Math.abs(mdd) * 2.5)));
-    const techScore = rsi14 < 35 ? 86 : rsi14 < 48 ? 74 : rsi14 < 62 ? 58 : rsi14 < 72 ? 42 : 28;
-    const fxBonus = 100 - state.data.fx.percentile1Y;
-    const score = Math.round(valScore * 0.35 + techScore * 0.3 + newsScore * 0.2 + fxBonus * 0.15);
-    const light = score >= 68 ? 'green' : score >= 48 ? 'yellow' : 'red';
-
     etf.price = cur;
     etf.changePct = prev > 0 ? Math.round(((cur - prev) / prev) * 10000) / 100 : 0;
     etf.high52w = Math.round(high52 * 100) / 100;
@@ -3234,31 +3246,7 @@
     etf.rsi14 = rsi14;
     etf.ma200 = ma200;
     etf.ma200DiffPct = ma200Diff;
-    etf.score = score;
-    etf.light = light;
-    etf.actionBadge = light === 'green' ? '분할매수 유리' : light === 'yellow' ? '중립 · 분할' : '변동성 주의';
-
-    if (etf.ticker !== 'SGOV') {
-      const buyLow = Math.round(Math.max(low52, ma200 * 0.94) * 100) / 100;
-      let buyHigh = Math.round(Math.min(high52 * 0.92, ma200 * 1.01) * 100) / 100;
-      if (buyHigh <= buyLow) buyHigh = Math.round(buyLow * 1.04 * 100) / 100;
-      const fairHigh = Math.round(Math.max(buyHigh * 1.04, high52 * 0.97) * 100) / 100;
-      const zLight = cur <= buyHigh ? 'green' : cur <= fairHigh ? 'yellow' : 'red';
-      etf.priceZones = {
-        buyLow,
-        buyHigh,
-        fairHigh,
-        overPrice: fairHigh,
-        status: zLight === 'green' ? '적극 분할 구간' : zLight === 'yellow' ? '적정 적립 구간' : '추격 주의 구간',
-        light: zLight,
-        note:
-          zLight === 'green'
-            ? '200일선 부근 또는 고점 대비 충분히 눌린 저평가 매수 구간'
-            : zLight === 'yellow'
-              ? '고점 대비 과열이 식은 구간 · 정기 분할 매수에 무리 없음'
-              : '52주 고점 근접 · 일괄 매수보다 눌림목 대기 권장'
-      };
-    }
+    scoreAssetSafely(etf);
 
     const step = Math.max(1, Math.floor(res.points.length / 40));
     etf.history = res.points
@@ -3299,7 +3287,7 @@
     const base = getWorkerUrl();
     if (!base) return null;
     const json = await fetchJsonWithTimeout(`${base}/?macro=1`, timeoutMs);
-    return json && json.ok && json.fred ? json : null;
+    return json && json.ok && (json.fred || json.cnnFearGreed) ? json : null;
   }
 
   function upsertIndHistory(ind, dateLabel, val) {
@@ -3315,8 +3303,39 @@
     if (ind.history.length > 24) ind.history = ind.history.slice(-24);
   }
 
-  function applyWorkerFredData(fred) {
-    if (!state.data?.macro?.indicators || !fred) return 0;
+  function mapCnnRatingKo(rating, score) {
+    const r = String(rating || '').toLowerCase();
+    if (r === 'extreme fear' || score <= 25) return { light: 'red', label: '극단 공포' };
+    if (r === 'fear' || score <= 45) return { light: 'yellow', label: '공포 구간' };
+    if (r === 'neutral' || score <= 55) return { light: 'yellow', label: '중립 구간' };
+    if (r === 'greed' || score <= 75) return { light: 'green', label: '탐욕 구간' };
+    return { light: 'red', label: '극단 탐욕' };
+  }
+
+  function computeIndicatorDelta(ind) {
+    if (!ind) return '-';
+    if (ind.id === 'fed') {
+      const cur = Number(ind.numValue);
+      const prev = parseFloat(String(ind.prev ?? '').replace(/[^0-9.\-]/g, ''));
+      if (Number.isFinite(cur) && Number.isFinite(prev)) {
+        const diff = Math.round((cur - prev) * 100) / 100;
+        if (Math.abs(diff) < 0.01) return '직전과 동일 (동결)';
+        return `${diff > 0 ? '+' : ''}${diff.toFixed(2)}%p`;
+      }
+      return '유효금리 기준';
+    }
+    const cur = Number(ind.numValue);
+    const prev = parseFloat(String(ind.prev ?? '').replace(/[^0-9.\-]/g, ''));
+    if (!Number.isFinite(cur) || !Number.isFinite(prev)) return ind.delta || '-';
+    const diff = Math.round((cur - prev) * 100) / 100;
+    if (ind.id === 'oil') return `${diff >= 0 ? '+' : '-'}$${Math.abs(diff).toFixed(2)}`;
+    if (ind.id === 'vix') return `${diff >= 0 ? '+' : ''}${diff.toFixed(2)}pt`;
+    if (ind.id === 'gdp' || ind.id === 'cpi' || ind.id === 'unemp') return `${diff >= 0 ? '+' : ''}${diff.toFixed(1)}%p`;
+    return `${diff >= 0 ? '+' : ''}${diff.toFixed(2)}%p`;
+  }
+
+  function applyWorkerFredData(fred, cnnFearGreed = null) {
+    if (!state.data?.macro?.indicators) return 0;
     const inds = state.data.macro.indicators;
     const setById = (id, item, fmtFn) => {
       if (!item || !Number.isFinite(Number(item.value))) return false;
@@ -3327,27 +3346,49 @@
       ind.numValue = v;
       ind.value = fmtFn(v);
       ind.prev = fmtFn(p);
-      if (item.date) ind.period = `${item.date.slice(2, 7).replace('-', '.')} 발표 (${item.date.slice(5)})`;
-      if (item.date) upsertIndHistory(ind, item.date.slice(2, 10), v);
+      ind.delta = computeIndicatorDelta(ind);
+      if (item.date) ind.period = `FRED ${item.date.slice(2, 10)}`;
+      if (Array.isArray(item.history) && item.history.length >= 2) {
+        ind.history = item.history;
+      } else if (item.date) {
+        upsertIndHistory(ind, item.date.slice(2, 10), v);
+      }
       return true;
     };
     let cnt = 0;
-    if (setById('us2y', fred.us2y, (v) => `${v.toFixed(2)}%`)) cnt++;
-    if (setById('spread', fred.spread, (v) => `${v >= 0 ? '+' : ''}${v.toFixed(2)}%`)) cnt++;
-    if (setById('hy', fred.hy, (v) => `${v.toFixed(2)}%`)) cnt++;
-    if (setById('unemp', fred.unemp, (v) => `${v.toFixed(1)}%`)) cnt++;
-    if (setById('gdp', fred.gdp, (v) => `${v.toFixed(1)}%`)) cnt++;
-    if (setById('cpi', fred.cpi, (v) => `${v.toFixed(1)}%`)) cnt++;
-    if (fred.fed && Number.isFinite(Number(fred.fed.value))) {
-      const ind = inds.find((x) => x.id === 'fed');
-      if (ind) {
-        const v = Number(fred.fed.value);
-        const low = Math.floor(v * 4) / 4;
-        const high = low + 0.25;
-        ind.numValue = Math.round(v * 100) / 100;
-        ind.value = `${low.toFixed(2)}~${high.toFixed(2)}%`;
-        if (fred.fed.date) ind.period = `${fred.fed.date.slice(2, 7).replace('-', '.')} 기준`;
-        cnt++;
+    if (cnnFearGreed && Number.isFinite(Number(cnnFearGreed.score)) && state.data.overview?.marketSentiment) {
+      const exact = Math.round(Number(cnnFearGreed.score) * 10) / 10;
+      const mapped = mapCnnRatingKo(cnnFearGreed.rating, exact);
+      const ms = state.data.overview.marketSentiment;
+      ms.fearGreed = Math.round(exact);
+      ms.fearGreedExact = exact;
+      ms.fearGreedSource = 'CNN 공식';
+      ms.fearGreedPrev = cnnFearGreed.prevClose ?? null;
+      ms.fearGreed1w = cnnFearGreed.prev1w ?? null;
+      ms.fearGreedTs = cnnFearGreed.timestamp || null;
+      ms.light = mapped.light;
+      ms.label = mapped.label;
+      cnt++;
+    }
+    if (fred) {
+      if (setById('us2y', fred.us2y, (v) => `${v.toFixed(2)}%`)) cnt++;
+      if (setById('spread', fred.spread, (v) => `${v >= 0 ? '+' : ''}${v.toFixed(2)}%`)) cnt++;
+      if (setById('hy', fred.hy, (v) => `${v.toFixed(2)}%`)) cnt++;
+      if (setById('unemp', fred.unemp, (v) => `${v.toFixed(1)}%`)) cnt++;
+      if (setById('gdp', fred.gdp, (v) => `${v.toFixed(1)}%`)) cnt++;
+      if (setById('cpi', fred.cpi, (v) => `${v.toFixed(1)}%`)) cnt++;
+      if (fred.fed && Number.isFinite(Number(fred.fed.value))) {
+        const ind = inds.find((x) => x.id === 'fed');
+        if (ind) {
+          const v = Number(fred.fed.value);
+          const low = Math.floor(v * 4) / 4;
+          const high = low + 0.25;
+          ind.numValue = Math.round(v * 100) / 100;
+          ind.value = `${low.toFixed(2)}~${high.toFixed(2)}%`;
+          if (fred.fed.date) ind.period = `FRED ${fred.fed.date.slice(2, 7)}`;
+          if (Array.isArray(fred.fed.history) && fred.fed.history.length >= 2) ind.history = fred.fed.history;
+          cnt++;
+        }
       }
     }
     return cnt;
@@ -3365,11 +3406,20 @@
     };
 
     const fxQ = quotes['KRW=X'];
-    if (fxQ && applyLiveFxRate(fxQ.price)) {
-      state.data.fx.changePct = Number(fxQ.changePct) || state.data.fx.changePct;
-      fxUpdated = true;
-      macroCount++;
-      noteTime(fxQ);
+    if (fxQ) {
+      if (fxQ.high52w > 800 && fxQ.high52w < 2500) state.data.fx.high52w = fxQ.high52w;
+      if (fxQ.low52w > 800 && fxQ.low52w < 2500) state.data.fx.low52w = fxQ.low52w;
+      if (fxQ.ma20 > 800 && fxQ.ma20 < 2500) state.data.fx.ma20 = fxQ.ma20;
+      if (fxQ.ma60 > 800 && fxQ.ma60 < 2500) state.data.fx.ma60 = fxQ.ma60;
+      if (Array.isArray(fxQ.history) && fxQ.history.length >= 5) {
+        state.data.fx.history = fxQ.history.map((p) => ({ date: p.date, value: p.close }));
+      }
+      if (applyLiveFxRate(fxQ.price)) {
+        state.data.fx.changePct = Number(fxQ.changePct) || state.data.fx.changePct;
+        fxUpdated = true;
+        macroCount++;
+        noteTime(fxQ);
+      }
     }
 
     const dxyQ = quotes['DX-Y.NYB'];
@@ -3389,7 +3439,11 @@
         vixInd.numValue = vixQ.price;
         if (vixQ.prev) vixInd.prev = String(vixQ.prev);
         vixInd.period = `실시간 (${todayShort.slice(3)})`;
-        upsertIndHistory(vixInd, todayShort, vixQ.price);
+        if (Array.isArray(vixQ.history) && vixQ.history.length >= 5) {
+          vixInd.history = vixQ.history.map((p) => ({ date: p.date.slice(2), value: p.close }));
+        } else {
+          upsertIndHistory(vixInd, todayShort, vixQ.price);
+        }
       }
       macroCount++;
       noteTime(vixQ);
@@ -3403,7 +3457,11 @@
         oilInd.numValue = oilQ.price;
         if (oilQ.prev) oilInd.prev = `$${oilQ.prev.toFixed(2)}`;
         oilInd.period = `실시간 (${todayShort.slice(3)})`;
-        upsertIndHistory(oilInd, todayShort, oilQ.price);
+        if (Array.isArray(oilQ.history) && oilQ.history.length >= 5) {
+          oilInd.history = oilQ.history.map((p) => ({ date: p.date.slice(2), value: p.close }));
+        } else {
+          upsertIndHistory(oilInd, todayShort, oilQ.price);
+        }
       }
       macroCount++;
       noteTime(oilQ);
@@ -3417,7 +3475,11 @@
         ind10y.numValue = tnxQ.price;
         if (tnxQ.prev) ind10y.prev = `${tnxQ.prev.toFixed(2)}%`;
         ind10y.period = `실시간 (${todayShort.slice(3)})`;
-        upsertIndHistory(ind10y, todayShort, tnxQ.price);
+        if (Array.isArray(tnxQ.history) && tnxQ.history.length >= 5) {
+          ind10y.history = tnxQ.history.map((p) => ({ date: p.date.slice(2), value: p.close }));
+        } else {
+          upsertIndHistory(ind10y, todayShort, tnxQ.price);
+        }
       }
       macroCount++;
       noteTime(tnxQ);
@@ -3453,17 +3515,17 @@
     return { fxUpdated, macroCount, latestIso };
   }
 
-  // ==================== 전체 화면 실시간 파생 수치·판단·일정 동적 재계산 ====================
+  // ==================== 전체 화면 실시간 파생 수치·공식 일정 동적 재계산 ====================
   const UPCOMING_MACRO_SCHEDULE = [
-    { iso: '2026-12-04', date: '12.04 (금)', event: '미국 11월 고용보고서 (NFP)', importance: '매우 높음', note: '실업률 4.1%·임금 상승률 확인 → 금리 경로 핵심 변수' },
-    { iso: '2026-12-10', date: '12.10 (목)', event: '미국 11월 소비자물가 (CPI)', importance: '매우 높음', note: '물가 3%대 둔화 여부 → 10년물 국채금리 분수령' },
-    { iso: '2026-12-16', date: '12.16 (수)', event: '12월 FOMC 금리 결정·점도표', importance: '매우 높음', note: '기준금리 결정 및 2027년 점도표 발표' },
-    { iso: '2026-12-18', date: '12.18 (금)', event: '네 마녀의 날 (선물·옵션 만기)', importance: '높음', note: '동시 만기로 장중 변동성 확대 구간' },
-    { iso: '2026-12-23', date: '12.23 (수)', event: '미국 11월 개인소비지출 물가 (PCE)', importance: '매우 높음', note: '연준 선호 물가지표 · 연말 랠리 여부 결정' },
-    { iso: '2027-01-08', date: '01.08 (금)', event: '미국 12월 고용보고서 (NFP)', importance: '매우 높음', note: '연초 경기·임금 압력 점검' },
-    { iso: '2027-01-13', date: '01.13 (수)', event: '미국 12월 소비자물가 (CPI)', importance: '매우 높음', note: '연초 물가 재상승 여부 확인' },
-    { iso: '2027-01-27', date: '01.27 (수)', event: '1월 FOMC 금리 결정', importance: '매우 높음', note: '2027년 첫 연준 통화정책 회의' },
-    { iso: '2027-02-05', date: '02.05 (금)', event: '미국 1월 고용보고서 (NFP)', importance: '매우 높음', note: '연간 기준 수정 포함 고용 지표' }
+    { iso: '2026-12-04', date: '12.04 (금) 22:30', event: '미국 11월 고용보고서 (BLS 공식)', importance: '매우 높음', note: '미 노동통계국 실업률·비농업 고용 발표' },
+    { iso: '2026-12-10', date: '12.10 (목) 04:00', event: '12월 FOMC 금리 결정·점도표 (연준 공식)', importance: '매우 높음', note: '미국 현지 12.09(수) 14:00 ET 기준금리·경제전망 발표' },
+    { iso: '2026-12-10', date: '12.10 (목) 22:30', event: '미국 11월 소비자물가 CPI (BLS 공식)', importance: '매우 높음', note: '미 노동통계국 11월 소비자물가지수 발표' },
+    { iso: '2026-12-18', date: '12.18 (금)', event: '네 마녀의 날 (선물·옵션 만기)', importance: '높음', note: '미국 주가지수 선물·옵션 동시 만기일' },
+    { iso: '2026-12-23', date: '12.23 (수) 22:30', event: '미국 11월 PCE 물가 (BEA 공식)', importance: '매우 높음', note: '미 상무부 경제분석국 개인소득·지출 물가 발표' },
+    { iso: '2027-01-08', date: '01.08 (금) 22:30', event: '미국 12월 고용보고서 (BLS 공식)', importance: '매우 높음', note: '미 노동통계국 실업률·고용 발표' },
+    { iso: '2027-01-13', date: '01.13 (수) 22:30', event: '미국 12월 소비자물가 CPI (BLS 공식)', importance: '매우 높음', note: '미 노동통계국 12월 CPI 발표' },
+    { iso: '2027-01-28', date: '01.28 (목) 04:00', event: '1월 FOMC 금리 결정 (연준 공식)', importance: '매우 높음', note: '미국 현지 01.27(수) 14:00 ET 연준 기준금리 결정' },
+    { iso: '2027-01-28', date: '01.28 (목) 22:30', event: '미국 12월 PCE 물가 (BEA 공식)', importance: '매우 높음', note: '미 상무부 경제분석국 12월 PCE 발표' }
   ];
 
   function buildLiveCalendar() {
@@ -3529,35 +3591,19 @@
       { zone: '1,400원 이상', desc: '고점권 · 소액 환전 또는 대기', ratio: '10%', status: zoneIdx === 3 ? '현재 구간' : '고점 경계' }
     ];
 
-    // 2) 공포·탐욕 지수(Fear & Greed) 실시간 계산 (VIX + 72종 상승 비율 반영)
+    // 2) 공포·탐욕 지수 — 임의 추정 공식 영구 폐기 (CNN 공식 수신분만 사용)
     const allAssets = getAllAssets();
-    const validAssets = allAssets.filter((a) => a.ticker !== 'SGOV' && a.ticker !== 'SHY');
-    const upCount = validAssets.filter((a) => (Number(a.changePct) || 0) >= 0).length;
-    const upRatio = validAssets.length ? upCount / validAssets.length : 0.5;
-    let baseFg = 50;
-    if (vix <= 14) baseFg = 76;
-    else if (vix <= 18) baseFg = 62 + ((18 - vix) / 4) * 14;
-    else if (vix <= 22) baseFg = 46 + ((22 - vix) / 4) * 16;
-    else if (vix <= 28) baseFg = 22 + ((28 - vix) / 6) * 24;
-    else baseFg = Math.max(8, 22 - (vix - 28) * 1.5);
-    const fgScore = Math.max(6, Math.min(94, Math.round(baseFg + (upRatio - 0.5) * 18)));
-    overview.marketSentiment.fearGreed = fgScore;
-    overview.marketSentiment.vix = vix;
-    if (fgScore <= 25 || vix >= 26) {
-      overview.marketSentiment.light = 'red';
-      overview.marketSentiment.label = '극단 공포';
-    } else if (fgScore <= 44 || vix >= 21) {
-      overview.marketSentiment.light = 'yellow';
-      overview.marketSentiment.label = '경계 구간';
-    } else if (fgScore <= 60) {
-      overview.marketSentiment.light = 'yellow';
-      overview.marketSentiment.label = '중립 구간';
-    } else if (fgScore <= 75) {
-      overview.marketSentiment.light = 'green';
-      overview.marketSentiment.label = '심리 안정';
+    const ms = overview.marketSentiment;
+    ms.vix = vix;
+    if (ms.fearGreedSource === 'CNN 공식' && Number.isFinite(Number(ms.fearGreed))) {
+      const mapped = mapCnnRatingKo(ms.rating || '', Number(ms.fearGreed));
+      ms.light = mapped.light;
+      ms.label = mapped.label;
     } else {
-      overview.marketSentiment.light = 'red';
-      overview.marketSentiment.label = '과열 경계';
+      ms.fearGreed = null;
+      ms.fearGreedSource = '';
+      ms.light = vix >= 25 ? 'red' : vix >= 20 ? 'yellow' : 'green';
+      ms.label = vix >= 25 ? '고변동성' : vix >= 20 ? '경계' : '변동성 안정';
     }
 
     // 3) 거시 신호 & 홈 결론 1줄 + 부제 + 행동 3줄
@@ -3643,7 +3689,8 @@
       if (pickList.length) overview.recommendations.topPicks = pickList;
     }
 
-    // 5) 10대 거시지표 상태·태그·한줄해석·구간 현재위치 실시간 동기화
+    // 5) 10대 거시지표 상태·태그·증감(delta)·한줄해석·구간 현재위치 실시간 동기화
+    inds.forEach((ind) => { ind.delta = computeIndicatorDelta(ind); });
     const syncZones = (ind, idx) => {
       if (!ind || !Array.isArray(ind.zones)) return;
       ind.zones.forEach((z, i) => { z.current = i === idx; });
@@ -3964,7 +4011,9 @@
 
     scoreAssetSafely(etf);
 
-    if (Array.isArray(etf.history) && etf.history.length) {
+    if (Array.isArray(q.history) && q.history.length >= 5) {
+      etf.history = q.history.map((p) => ({ date: p.date, close: p.close, ma200: etf.ma200 }));
+    } else if (Array.isArray(etf.history) && etf.history.length) {
       etf.history[etf.history.length - 1] = { date: todayStr(), close: cur, ma200: etf.ma200 };
     }
   }
@@ -3976,8 +4025,8 @@
   }
 
   const assetNewsFetchedMap = new Map();
-  // 비경제 + 국내 개별주 홍보([MK시그널]·종목코드 6자리·코스콤·칼럼·행사 등) 철저 제외
-  const CLIENT_EXCLUDE_NEWS_RE = /방역|조류인플루엔자|구제역|농식품|축산|수감자|탈주|살인|폭행|체포|경찰|검찰|국회|여당|야당|연예|드라마|축구|야구|날씨|태풍|지진|단전|전력난|화재|교통사고|수능|입시|청약|전세|월세|분양|아파트|MK시그널|특징주|코스피|코스닥|코스콤|토큰화|\[율곡로\]|\[사설\]|\[칼럼\]|\[기고\]|목표가\s*상향|유상증자|상장폐지|공시|NH투자|키움증권|미래에셋|삼성증권|한국투자증권|KB증권|K-증시|식약처|비관세장벽|K푸드|기념행사|업무협약|MOU|박람회|[\(\[]\d{6}[\)\]]/i;
+  // 비경제 + 국내 개별주 홍보([MK시그널]·종목코드 6자리·코스콤·칼럼·행사·국내 내수 보고서) 철저 제외
+  const CLIENT_EXCLUDE_NEWS_RE = /방역|조류인플루엔자|구제역|농식품|축산|수감자|탈주|살인|폭행|체포|경찰|검찰|국회|여당|야당|연예|드라마|축구|야구|날씨|태풍|지진|단전|전력난|화재|교통사고|수능|입시|청약|전세|월세|분양|아파트|MK시그널|특징주|코스피|코스닥|코스콤|토큰화|\[율곡로\]|\[사설\]|\[칼럼\]|\[기고\]|목표가\s*상향|유상증자|상장폐지|공시|NH투자|키움증권|미래에셋|삼성증권|한국투자증권|KB증권|K-증시|식약처|비관세장벽|K푸드|기념행사|업무협약|MOU|박람회|현대연|현대경제연구원|내수\s*회복|내수\s*부진|내수\s*침체|민간소비|소비\s*한파|소상공인|폐업|국고채|한은|한국은행|금통위|한국경제연구원|한경연|가계부채|가계대출|기획재정부|기재부|통계청|KDI|[\(\[]\d{6}[\)\]]/i;
   const CLIENT_STRICT_ECON_RE = /뉴욕증시|미국\s*증시|미\s*증시|월가|월스트리트|나스닥|S&P|다우|ETF|연준|Fed|FOMC|파월|기준금리|미국\s*국채|미\s*국채|10년물|금리|소비자물가|물가|CPI|PCE|인플레|미국\s*경제|미국경제|GDP|고용|실업|환율|원달러|달러|국제유가|유가|WTI|금값|관세|무역전쟁|엔비디아|애플|마이크로소프트|테슬라|아마존|구글|메타|브로드컴|TSMC|ASML|마이크론|스페이스X|세일즈포스|스노우플레이크|버크셔|오라클|팔란티어|JP모건|골드만삭스|블랙록|반도체|빅테크|미국\s*주식/i;
 
   function isStrictlyEconNewsItem(item) {
@@ -4068,12 +4117,12 @@
     // ★ 최우선: Cloudflare Worker 실시간 중계기 (거시 10종 + FRED 공식지표 + 72종 시세 + 글로벌 뉴스 일괄 갱신)
     if (getWorkerUrl()) {
       const [fxPack, fredPack, globalNewsCnt] = await Promise.all([
-        fetchWorkerQuotes(MACRO_WORKER_SYMBOLS, 5500),
-        fetchWorkerMacroFred(5500),
+        fetchWorkerQuotes(MACRO_WORKER_SYMBOLS, 6500, true),
+        fetchWorkerMacroFred(6000),
         fetchWorkerGlobalNews(7000)
       ]);
       if (globalNewsCnt) newsUpdatedCount = globalNewsCnt;
-      if (fredPack?.fred) applyWorkerFredData(fredPack.fred);
+      if (fredPack) applyWorkerFredData(fredPack.fred, fredPack.cnnFearGreed);
       if (fxPack) {
         const applied = applyWorkerMacroQuotes(fxPack.quotes, fxPack.marketTimeIso);
         fxUpdated = applied.fxUpdated;
@@ -4174,12 +4223,12 @@
       if (needAssets) lastAutoAssetsTs = Date.now();
 
       const [fxPack, fredPack, newsCnt] = await Promise.all([
-        fetchWorkerQuotes(MACRO_WORKER_SYMBOLS, 5000),
-        needFred ? fetchWorkerMacroFred(5000) : Promise.resolve(null),
+        fetchWorkerQuotes(MACRO_WORKER_SYMBOLS, 6500, true),
+        needFred ? fetchWorkerMacroFred(6000) : Promise.resolve(null),
         needNews ? fetchWorkerGlobalNews(6500) : Promise.resolve(null)
       ]);
       let changed = Boolean(newsCnt);
-      if (fredPack?.fred && applyWorkerFredData(fredPack.fred) > 0) changed = true;
+      if (fredPack && applyWorkerFredData(fredPack.fred, fredPack.cnnFearGreed) > 0) changed = true;
       if (fxPack) {
         const applied = applyWorkerMacroQuotes(fxPack.quotes, fxPack.marketTimeIso);
         if (applied.fxUpdated || applied.macroCount > 0) changed = true;
@@ -4474,8 +4523,8 @@
         .catch(() => {});
     });
     navigator.serviceWorker.addEventListener('controllerchange', () => {
-      if (sessionStorage.getItem('sw_reloaded_v44')) return;
-      sessionStorage.setItem('sw_reloaded_v44', '1');
+      if (sessionStorage.getItem('sw_reloaded_v46')) return;
+      sessionStorage.setItem('sw_reloaded_v46', '1');
       location.reload();
     });
   }

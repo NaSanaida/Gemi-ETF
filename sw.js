@@ -1,5 +1,5 @@
 // 네트워크 우선(HTTP 캐시 우회 재검증) + 오프라인 시 캐시 폴백 서비스 워커
-const CACHE_NAME = 'us-etf-pulse-v44';
+const CACHE_NAME = 'us-etf-pulse-v46';
 
 self.addEventListener('install', () => {
   // 구버전 HTTP 캐시가 그대로 박제되지 않도록 즉시 활성화

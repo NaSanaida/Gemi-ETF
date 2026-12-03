@@ -1,10 +1,10 @@
 /**
- * 제미나이 경제 — Cloudflare Worker 무료 실시간 시세·1년 기술지표·FRED 거시·한글 번역 뉴스 중계기 (v6)
- * ==============================================================================
- * [지원 기능]
+ * 제미나이 경제 — Cloudflare Worker 무료 실시간 시세·1년 기술지표·FRED 공식지표·CNN 공식 공포탐욕·한글 번역 뉴스 중계기 (v7)
+ * =============================================================================================================
+ * [지원 기능 — 100% 외부 공식/실거래 데이터, 임의 추정 0건]
  * 1) /?fx=1                   → 원/달러(KRW=X), DXY, VIX, WTI(CL=F), 10년물(^TNX), 3개월물(^IRX), 금(GC=F), S&P500, 나스닥
- * 2) /?macro=1                → 미 연준 FRED 공식 거시지표 (2년물 DGS2, 장단기차 T10Y2Y, 하이일드, 기준금리, 실업률, GDP, CPI)
- * 3) /?symbols=VOO,...&full=1 → 최대 25종 실시간 시세 + 실제 1년 기준 RSI(14)·200일선·52주 고저·1년 수익률·거래량비율
+ * 2) /?macro=1                → CNN 공식 Fear & Greed Index + 미 연준 FRED 공식 7대 지표 및 실제 시계열 히스토리
+ * 3) /?symbols=VOO,...&full=1 → 최대 25종 실시간 시세 + 실제 1년 기준 RSI(14)·MA20/60/200·52주 고저·1년 수익률·거래량·실거래 차트
  * 4) /?news=1                 → Bloomberg · CNBC · WSJ · MarketWatch 제목+본문요약 자동 한글 번역 + 국내 경제지 엄격 필터
  * 5) /?news=1&q=NVDA          → 종목별 최신 경제기사 실시간 조회 (자동 한글 번역)
  */
@@ -30,8 +30,8 @@ const NEG_KW = [
   'drop', 'plunge', 'slump', 'bearish', 'tariff', 'inflation', 'hike', 'hawkish', 'selloff', 'recession', 'fear', 'fall', 'slide', 'tumble'
 ];
 
-// 비경제·사건사고·정치·농축산·생활 + 국내 개별주 홍보/칼럼/행사 철저 제외 블랙리스트
-const EXCLUDE_RE = /방역|조류인플루엔자|구제역|농식품|축산|수감자|탈주|살인|폭행|성범죄|체포|구속|경찰|검찰|재판|판결|국회|여당|야당|탄핵|총선|지방선거|연예|드라마|예능|영화|아이돌|축구|야구|농구|배구|골프|올림픽|날씨|태풍|폭설|지진|단전|전력난|화재|교통사고|수능|입시|교육청|복지부|지자체|축제|관광|청약|전세|월세|분양|아파트|김장|배추|로또|MK시그널|특징주|코스피|코스닥|코스콤|토큰화|\[율곡로\]|\[사설\]|\[칼럼\]|\[기고\]|목표가\s*상향|유상증자|상장폐지|공시|NH투자|키움증권|미래에셋|삼성증권|한국투자증권|KB증권|K-증시|식약처|비관세장벽|K푸드|기념행사|업무협약|MOU|박람회|[\(\[]\d{6}[\)\]]/i;
+// 비경제·사건사고·정치·농축산·생활 + 국내 개별주 홍보/칼럼/행사/국내 내수 보고서 철저 제외 블랙리스트
+const EXCLUDE_RE = /방역|조류인플루엔자|구제역|농식품|축산|수감자|탈주|살인|폭행|성범죄|체포|구속|경찰|검찰|재판|판결|국회|여당|야당|탄핵|총선|지방선거|연예|드라마|예능|영화|아이돌|축구|야구|농구|배구|골프|올림픽|날씨|태풍|폭설|지진|단전|전력난|화재|교통사고|수능|입시|교육청|복지부|지자체|축제|관광|청약|전세|월세|분양|아파트|김장|배추|로또|MK시그널|특징주|코스피|코스닥|코스콤|토큰화|\[율곡로\]|\[사설\]|\[칼럼\]|\[기고\]|목표가\s*상향|유상증자|상장폐지|공시|NH투자|키움증권|미래에셋|삼성증권|한국투자증권|KB증권|K-증시|식약처|비관세장벽|K푸드|기념행사|업무협약|MOU|박람회|현대연|현대경제연구원|내수\s*회복|내수\s*부진|내수\s*침체|민간소비|소비\s*한파|소상공인|폐업|국고채|한은|한국은행|금통위|한국경제연구원|한경연|가계부채|가계대출|기획재정부|기재부|통계청|KDI|[\(\[]\d{6}[\)\]]/i;
 
 // 국내 RSS에서 통과시킬 엄격한 미국 증시·환율·거시경제 제목 키워드
 const STRICT_ECON_TITLE_RE = /뉴욕증시|미국\s*증시|미\s*증시|월가|월스트리트|나스닥|S&P|다우|ETF|연준|Fed|FOMC|파월|기준금리|미국\s*국채|미\s*국채|10년물|금리|소비자물가|생산자물가|물가|CPI|PCE|인플레|미국\s*경제|미국경제|GDP|고용|실업|환율|원달러|원\/달러|달러|국제유가|유가|WTI|브렌트|금값|국제금|관세|무역전쟁|엔비디아|애플|마이크로소프트|테슬라|아마존|구글|알파벳|메타|브로드컴|TSMC|ASML|마이크론|스페이스X|세일즈포스|스노우플레이크|버크셔|오라클|팔란티어|JP모건|골드만삭스|블랙록|반도체|빅테크|미국\s*주식|서학개미/i;
@@ -555,11 +555,28 @@ async function fetchSingleQuote(symbol, fullMode = false) {
     };
 
     if (fullMode && rawCloses.length >= 20) {
+      const timestamps = r.timestamp || [];
+      const rawCloseList = q0.close || [];
+      const paired = [];
+      for (let i = 0; i < timestamps.length; i++) {
+        const cv = rawCloseList[i];
+        if (cv != null && Number.isFinite(Number(cv))) {
+          paired.push({
+            date: new Date(Number(timestamps[i]) * 1000).toISOString().slice(0, 10),
+            close: round2(Number(cv))
+          });
+        }
+      }
       const closesWithCur = [...rawCloses.slice(0, -1), cur];
       const high52w = round2(Math.max(...closesWithCur));
       const low52w = round2(Math.min(...closesWithCur));
-      const maSlice = closesWithCur.slice(-Math.min(200, closesWithCur.length));
-      const ma200 = round2(maSlice.reduce((a, b) => a + b, 0) / maSlice.length);
+      const avgLast = (n) => {
+        const sl = closesWithCur.slice(-Math.min(n, closesWithCur.length));
+        return round2(sl.reduce((a, b) => a + b, 0) / sl.length);
+      };
+      const ma20 = avgLast(20);
+      const ma60 = avgLast(60);
+      const ma200 = avgLast(200);
       const rsi14 = calcRsi14(closesWithCur);
       const firstClose = closesWithCur[0];
       const return1Y = firstClose > 0 ? Math.round(((cur - firstClose) / firstClose) * 1000) / 10 : null;
@@ -572,13 +589,53 @@ async function fetchSingleQuote(symbol, fullMode = false) {
       }
       out.high52w = high52w;
       out.low52w = low52w;
+      out.ma20 = ma20;
+      out.ma60 = ma60;
       out.ma200 = ma200;
       if (rsi14 != null) out.rsi14 = rsi14;
       if (return1Y != null) out.return1Y = return1Y;
       if (volRatio != null) out.volRatio = volRatio;
+      if (paired.length >= 5) {
+        paired[paired.length - 1].close = cur;
+        const step = Math.max(1, Math.floor(paired.length / 26));
+        out.history = paired.filter((_, idx) => idx % step === 0 || idx === paired.length - 1);
+      }
     }
 
     return out;
+  } catch {
+    return null;
+  }
+}
+
+async function fetchCnnFearGreed() {
+  const url = 'https://production.dataviz.cnn.io/index/fearandgreed/graphdata';
+  try {
+    const res = await fetchWithTimeout(
+      url,
+      {
+        headers: {
+          'User-Agent': UA,
+          Accept: 'application/json',
+          Referer: 'https://edition.cnn.com/'
+        },
+        cf: { cacheTtl: 600, cacheEverything: true }
+      },
+      4500
+    );
+    if (!res.ok) return null;
+    const json = await res.json();
+    const fg = json?.fear_and_greed;
+    if (!fg || !Number.isFinite(Number(fg.score))) return null;
+    return {
+      score: Math.round(Number(fg.score) * 10) / 10,
+      rating: String(fg.rating || ''),
+      timestamp: fg.timestamp || null,
+      prevClose: Number.isFinite(Number(fg.previous_close)) ? Math.round(Number(fg.previous_close) * 10) / 10 : null,
+      prev1w: Number.isFinite(Number(fg.previous_1_week)) ? Math.round(Number(fg.previous_1_week) * 10) / 10 : null,
+      prev1m: Number.isFinite(Number(fg.previous_1_month)) ? Math.round(Number(fg.previous_1_month) * 10) / 10 : null,
+      prev1y: Number.isFinite(Number(fg.previous_1_year)) ? Math.round(Number(fg.previous_1_year) * 10) / 10 : null
+    };
   } catch {
     return null;
   }
@@ -590,7 +647,7 @@ async function fetchFredSeries(seriesId, isCpiYoY = false) {
     const res = await fetchWithTimeout(
       url,
       { headers: { 'User-Agent': UA }, cf: { cacheTtl: 1800, cacheEverything: true } },
-      4000
+      4500
     );
     if (!res.ok) return null;
     const text = await res.text();
@@ -604,27 +661,42 @@ async function fetchFredSeries(seriesId, isCpiYoY = false) {
     if (rows.length < 2) return null;
 
     if (isCpiYoY) {
-      if (rows.length < 14) return null;
-      const latest = rows[rows.length - 1];
-      const yrAgo = rows.find((r) => r.date === `${Number(latest.date.slice(0, 4)) - 1}${latest.date.slice(4)}`) || rows[rows.length - 13];
-      const prev = rows[rows.length - 2];
-      const prevYrAgo = rows.find((r) => r.date === `${Number(prev.date.slice(0, 4)) - 1}${prev.date.slice(4)}`) || rows[rows.length - 14];
-      if (!yrAgo?.val || !prevYrAgo?.val) return null;
-      const curYoY = Math.round(((latest.val - yrAgo.val) / yrAgo.val) * 1000) / 10;
-      const prevYoY = Math.round(((prev.val - prevYrAgo.val) / prevYrAgo.val) * 1000) / 10;
-      return { date: latest.date, value: curYoY, prev: prevYoY };
+      // 정확히 12개월 전(YYYY-1 + MM-DD) 공식 데이터가 존재하는 월만 YoY 계산 (결측월 임의 대체 금지)
+      const byDate = new Map(rows.map((r) => [r.date, r.val]));
+      const yoyRows = [];
+      for (const r of rows) {
+        const prevDate = `${Number(r.date.slice(0, 4)) - 1}${r.date.slice(4)}`;
+        const base = byDate.get(prevDate);
+        if (base && base > 0) {
+          yoyRows.push({
+            date: r.date,
+            val: Math.round(((r.val - base) / base) * 1000) / 10
+          });
+        }
+      }
+      if (yoyRows.length < 2) return null;
+      const last = yoyRows[yoyRows.length - 1];
+      const prev = yoyRows[yoyRows.length - 2];
+      const hist = yoyRows.slice(-12).map((x) => ({ date: x.date.slice(2, 7), value: x.val }));
+      return { date: last.date, value: last.val, prev: prev.val, history: hist };
     }
 
     const last = rows[rows.length - 1];
     const prev = rows[rows.length - 2];
-    return { date: last.date, value: round2(last.val), prev: round2(prev.val) };
+    const recent = rows.length > 60 ? rows.slice(-260) : rows.slice(-12);
+    const step = Math.max(1, Math.floor(recent.length / 12));
+    const hist = recent
+      .filter((_, idx) => idx % step === 0 || idx === recent.length - 1)
+      .map((x) => ({ date: rows.length > 60 ? x.date.slice(2, 10) : x.date.slice(2, 7), value: round2(x.val) }));
+    return { date: last.date, value: round2(last.val), prev: round2(prev.val), history: hist };
   } catch {
     return null;
   }
 }
 
 async function handleMacroFredRequest() {
-  const [us2y, spread, hy, fed, unemp, gdp, cpi] = await Promise.all([
+  const [cnnFearGreed, us2y, spread, hy, fed, unemp, gdp, cpi] = await Promise.all([
+    fetchCnnFearGreed(),
     fetchFredSeries('DGS2'),
     fetchFredSeries('T10Y2Y'),
     fetchFredSeries('BAMLH0A0HYM2'),
@@ -635,8 +707,9 @@ async function handleMacroFredRequest() {
   ]);
   return {
     ok: true,
-    mode: 'fred',
+    mode: 'macro',
     fetchedAt: new Date().toISOString(),
+    cnnFearGreed,
     fred: { us2y, spread, hy, fed, unemp, gdp, cpi }
   };
 }
@@ -658,7 +731,7 @@ export default {
         status: 200,
         headers: {
           ...CORS_HEADERS,
-          'Cache-Control': 'public, max-age=1800'
+          'Cache-Control': 'public, max-age=600'
         }
       });
     }
@@ -692,7 +765,7 @@ export default {
       return new Response(
         JSON.stringify({
           ok: true,
-          service: '제미나이 경제 실시간 시세·1년 기술지표·FRED 거시·한글 뉴스 중계기 v6 정상 작동 중',
+          service: '제미나이 경제 실시간 시세·1년 기술지표·FRED·CNN 공식 공포탐욕·한글 뉴스 중계기 v7 정상 작동 중',
           usage: '?fx=1 | ?macro=1 | ?symbols=VOO,NVDA&full=1 | ?news=1 | ?news=1&q=NVDA',
           now: new Date().toISOString()
         }),
@@ -714,10 +787,13 @@ export default {
       };
       if (q.high52w != null) entry.high52w = q.high52w;
       if (q.low52w != null) entry.low52w = q.low52w;
+      if (q.ma20 != null) entry.ma20 = q.ma20;
+      if (q.ma60 != null) entry.ma60 = q.ma60;
       if (q.ma200 != null) entry.ma200 = q.ma200;
       if (q.rsi14 != null) entry.rsi14 = q.rsi14;
       if (q.return1Y != null) entry.return1Y = q.return1Y;
       if (q.volRatio != null) entry.volRatio = q.volRatio;
+      if (q.history != null) entry.history = q.history;
       quotes[q.symbol] = entry;
       if (q.marketTimeMs > latestMarketTimeMs) latestMarketTimeMs = q.marketTimeMs;
     }

@@ -263,17 +263,71 @@ async function fetchYahooChart(symbol, range = '1y') {
   }
 }
 
-async function fetchFredLatest(seriesId) {
+async function fetchCnnFearGreed() {
+  try {
+    const res = await fetch('https://production.dataviz.cnn.io/index/fearandgreed/graphdata', {
+      headers: { 'User-Agent': UA, Accept: 'application/json', Referer: 'https://edition.cnn.com/' },
+      signal: AbortSignal.timeout(10000)
+    });
+    if (!res.ok) return null;
+    const json = await res.json();
+    const fg = json?.fear_and_greed;
+    if (!fg || !Number.isFinite(Number(fg.score))) return null;
+    return {
+      score: Math.round(Number(fg.score) * 10) / 10,
+      rating: String(fg.rating || ''),
+      timestamp: fg.timestamp || null,
+      prevClose: Number.isFinite(Number(fg.previous_close)) ? Math.round(Number(fg.previous_close) * 10) / 10 : null,
+      prev1w: Number.isFinite(Number(fg.previous_1_week)) ? Math.round(Number(fg.previous_1_week) * 10) / 10 : null
+    };
+  } catch (err) {
+    console.warn('CNN 공포탐욕 실패:', err.message);
+    return null;
+  }
+}
+
+async function fetchFredLatest(seriesId, isCpiYoY = false) {
   const url = `https://fred.stlouisfed.org/graph/fredgraph.csv?id=${seriesId}`;
   try {
     const res = await fetch(url, { headers: { 'User-Agent': UA }, signal: AbortSignal.timeout(12000) });
     if (!res.ok) return null;
     const text = await res.text();
-    const lines = text.trim().split(/\r?\n/).filter((l) => !l.startsWith('DATE') && !l.endsWith(',.'));
-    if (lines.length < 2) return null;
-    const [date, val] = lines[lines.length - 1].split(',');
-    const [, prev] = lines[lines.length - 2].split(',');
-    return { date, value: Number(val), prev: Number(prev) };
+    const rows = text
+      .trim()
+      .split(/\r?\n/)
+      .slice(1)
+      .map((l) => l.split(','))
+      .filter((p) => p.length >= 2 && p[1] && p[1] !== '.' && Number.isFinite(Number(p[1])))
+      .map((p) => ({ date: p[0].trim(), val: Number(p[1]) }));
+    if (rows.length < 2) return null;
+
+    if (isCpiYoY) {
+      const byDate = new Map(rows.map((r) => [r.date, r.val]));
+      const yoy = [];
+      for (const r of rows) {
+        const prevDate = `${Number(r.date.slice(0, 4)) - 1}${r.date.slice(4)}`;
+        const base = byDate.get(prevDate);
+        if (base && base > 0) yoy.push({ date: r.date, val: Math.round(((r.val - base) / base) * 1000) / 10 });
+      }
+      if (yoy.length < 2) return null;
+      const last = yoy[yoy.length - 1];
+      const prev = yoy[yoy.length - 2];
+      return {
+        date: last.date,
+        value: last.val,
+        prev: prev.val,
+        history: yoy.slice(-12).map((x) => ({ date: x.date.slice(2, 7), value: x.val }))
+      };
+    }
+
+    const last = rows[rows.length - 1];
+    const prev = rows[rows.length - 2];
+    const recent = rows.length > 60 ? rows.slice(-260) : rows.slice(-12);
+    const step = Math.max(1, Math.floor(recent.length / 12));
+    const history = recent
+      .filter((_, idx) => idx % step === 0 || idx === recent.length - 1)
+      .map((x) => ({ date: rows.length > 60 ? x.date.slice(2, 10) : x.date.slice(2, 7), value: round2(x.val) }));
+    return { date: last.date, value: round2(last.val), prev: round2(prev.val), history };
   } catch (err) {
     console.warn(`FRED 실패 (${seriesId}):`, err.message);
     return null;
@@ -313,6 +367,7 @@ async function fetchEnglishRssTranslated(feedUrl, sourceName, limit = 2) {
       out.push({
         title: koTitle,
         source: sourceName,
+        isEnglish: true,
         publishedAt: formatShortDate(pubRaw),
         sentiment: sent.sentiment,
         impactLevel: sent.impactLevel,
@@ -355,7 +410,7 @@ async function fetchGoogleNews(query, limit = 4) {
         if (!ko) continue;
         title = ko;
       }
-      if (/방역|조류인플루엔자|농식품|수감자|탈주|살인|연예|드라마|축구|야구|날씨|단전|전력난|수능|청약|전세/.test(title)) continue;
+      if (/방역|조류인플루엔자|농식품|수감자|탈주|살인|연예|드라마|축구|야구|날씨|단전|전력난|수능|청약|전세|MK시그널|특징주|코스피|코스닥|코스콤|\[율곡로\]|식약처|K푸드|현대연|현대경제연구원|내수\s*회복|내수\s*부진|내수\s*침체|민간소비|소비\s*한파|소상공인|폐업|국고채|한은|한국은행|금통위|가계부채|[\(\[]\d{6}[\)\]]/.test(title)) continue;
 
       const sent = classifySentiment(title);
       const affected = detectAffectedEtfs(`${title} ${rawDesc || ''}`);
@@ -443,18 +498,37 @@ async function main() {
     data.fx.dxyChangePct = round2(((cur - prev) / prev) * 100);
   }
 
-  // 2. VIX & FRED
+  // 2. CNN 공식 공포탐욕, VIX, WTI, 10년물 & FRED 7대 공식 지표
+  const cnnFg = await fetchCnnFearGreed();
+  if (cnnFg) {
+    okCount++;
+    const ms = data.overview.marketSentiment;
+    ms.fearGreed = Math.round(cnnFg.score);
+    ms.fearGreedExact = cnnFg.score;
+    ms.fearGreedSource = 'CNN 공식';
+    ms.fearGreedPrev = cnnFg.prevClose;
+    ms.fearGreed1w = cnnFg.prev1w;
+    ms.fearGreedTs = cnnFg.timestamp;
+    ms.rating = cnnFg.rating;
+    ms.light = cnnFg.score <= 25 ? 'red' : cnnFg.score <= 55 ? 'yellow' : cnnFg.score <= 75 ? 'green' : 'red';
+    ms.label = cnnFg.score <= 25 ? '극단 공포' : cnnFg.score <= 45 ? '공포 구간' : cnnFg.score <= 55 ? '중립 구간' : cnnFg.score <= 75 ? '탐욕 구간' : '극단 탐욕';
+  }
+
   const vixChart = await fetchYahooChart('^VIX', '1mo');
-  if (vixChart && vixChart.points.length) {
+  if (vixChart && vixChart.points.length >= 2) {
     okCount++;
     const curVix = vixChart.points[vixChart.points.length - 1].close;
+    const prevVix = vixChart.points[vixChart.points.length - 2].close;
+    const vixDiff = round2(curVix - prevVix);
     data.overview.marketSentiment.vix = curVix;
     const vixInd = data.macro.indicators.find((x) => x.id === 'vix');
     if (vixInd) {
       vixInd.value = String(curVix);
       vixInd.numValue = curVix;
+      vixInd.prev = String(prevVix);
+      vixInd.delta = `${vixDiff >= 0 ? '+' : ''}${vixDiff.toFixed(2)}pt`;
       vixInd.light = curVix < 18 ? 'green' : curVix < 25 ? 'yellow' : 'red';
-      vixInd.tag = curVix < 18 ? '변동성 안정' : curVix < 25 ? '경계 구간' : '변동성 확대';
+      vixInd.tag = curVix < 18 ? '변동성 안정' : curVix < 25 ? '경계 완화' : '변동성 확대';
     }
   }
 
@@ -464,13 +538,15 @@ async function main() {
     okCount++;
     const curOil = oilChart.points[oilChart.points.length - 1].close;
     const prevOil = oilChart.points[oilChart.points.length - 2].close;
+    const oilDiff = round2(curOil - prevOil);
     const oilInd = data.macro.indicators.find((x) => x.id === 'oil');
     if (oilInd) {
       oilInd.value = `$${curOil.toFixed(2)}`;
       oilInd.numValue = curOil;
       oilInd.prev = `$${prevOil.toFixed(2)}`;
-      oilInd.light = curOil <= 75 ? 'green' : curOil <= 82 ? 'yellow' : 'red';
-      oilInd.tag = curOil <= 75 ? '물가 안정' : curOil <= 82 ? '중립 경계' : '물가 자극 경계';
+      oilInd.delta = `${oilDiff >= 0 ? '+' : '-'}$${Math.abs(oilDiff).toFixed(2)}`;
+      oilInd.light = curOil <= 75 ? 'green' : curOil <= 84 ? 'yellow' : 'red';
+      oilInd.tag = curOil <= 75 ? '물가 안정' : curOil <= 84 ? '경계 구간' : '$85 돌파 · 물가 자극';
     }
   }
 
@@ -479,31 +555,56 @@ async function main() {
     okCount++;
     const cur10y = round2(tnxChart.points[tnxChart.points.length - 1].close);
     const prev10y = round2(tnxChart.points[tnxChart.points.length - 2].close);
+    const tnxDiff = round2(cur10y - prev10y);
     const ind10y = data.macro.indicators.find((x) => x.id === 'us10y');
     if (ind10y) {
-      ind10y.value = `${cur10y}%`;
+      ind10y.value = `${cur10y.toFixed(2)}%`;
       ind10y.numValue = cur10y;
-      ind10y.prev = `${prev10y}%`;
-      ind10y.light = cur10y <= 4.2 ? 'green' : cur10y <= 4.9 ? 'yellow' : 'red';
+      ind10y.prev = `${prev10y.toFixed(2)}%`;
+      ind10y.delta = `${tnxDiff >= 0 ? '+' : ''}${tnxDiff.toFixed(2)}%p`;
+      ind10y.light = cur10y <= 4.2 ? 'green' : cur10y < 5.0 ? 'yellow' : 'red';
+      ind10y.tag = cur10y <= 4.2 ? '금리 안정' : cur10y < 5.0 ? '고금리 경계' : '5% 돌파 · 금리 압박';
     }
   }
 
-  for (const [id, series] of [
-    ['fed', 'FEDFUNDS'],
-    ['unemp', 'UNRATE'],
-    ['spread', 'T10Y2Y'],
-    ['us2y', 'DGS2'],
-    ['hy', 'BAMLH0A0HYM2']
+  for (const [id, series, isCpi] of [
+    ['fed', 'FEDFUNDS', false],
+    ['unemp', 'UNRATE', false],
+    ['spread', 'T10Y2Y', false],
+    ['us2y', 'DGS2', false],
+    ['hy', 'BAMLH0A0HYM2', false],
+    ['gdp', 'A191RL1Q225SBEA', false],
+    ['cpi', 'CPIAUCSL', true]
   ]) {
-    const fr = await fetchFredLatest(series);
+    const fr = await fetchFredLatest(series, isCpi);
     if (fr) {
       okCount++;
       const ind = data.macro.indicators.find((x) => x.id === id);
       if (ind) {
-        ind.value = `${round2(fr.value)}%`;
-        ind.numValue = round2(fr.value);
-        ind.prev = `${round2(fr.prev)}%`;
-        ind.period = fr.date;
+        const diff = round2(fr.value - fr.prev);
+        if (id === 'fed') {
+          const low = Math.floor(fr.value * 4) / 4;
+          ind.value = `${low.toFixed(2)}~${(low + 0.25).toFixed(2)}%`;
+          ind.numValue = round2(fr.value);
+          ind.prev = `${round2(fr.prev).toFixed(2)}%`;
+          ind.delta = Math.abs(diff) < 0.01 ? '직전과 동일 (동결)' : `${diff > 0 ? '+' : ''}${diff.toFixed(2)}%p`;
+          ind.period = `FRED ${fr.date.slice(2, 7)}`;
+        } else if (id === 'gdp' || id === 'cpi' || id === 'unemp') {
+          ind.value = `${fr.value.toFixed(1)}%`;
+          ind.numValue = fr.value;
+          ind.prev = `${fr.prev.toFixed(1)}%`;
+          ind.delta = `${diff >= 0 ? '+' : ''}${diff.toFixed(1)}%p`;
+          ind.period = `FRED ${fr.date.slice(2, 7)}`;
+        } else {
+          const signVal = id === 'spread' && fr.value >= 0 ? '+' : '';
+          const signPrev = id === 'spread' && fr.prev >= 0 ? '+' : '';
+          ind.value = `${signVal}${fr.value.toFixed(2)}%`;
+          ind.numValue = fr.value;
+          ind.prev = `${signPrev}${fr.prev.toFixed(2)}%`;
+          ind.delta = `${diff >= 0 ? '+' : ''}${diff.toFixed(2)}%p`;
+          ind.period = `FRED ${fr.date.slice(2, 10)}`;
+        }
+        if (Array.isArray(fr.history) && fr.history.length >= 2) ind.history = fr.history;
       }
     }
   }
@@ -638,6 +739,7 @@ async function main() {
   const hh = String(kst.getUTCHours()).padStart(2, '0');
   const mm = String(kst.getUTCMinutes()).padStart(2, '0');
   data.meta.updatedAt = `${y}-${m}-${d}T${hh}:${mm}:00+09:00`;
+  if (combinedGlobal.length) data.meta.newsUpdatedAt = data.meta.updatedAt;
   data.meta.updatedLabel = `자료 ${m}.${d} ${hh}:${mm} · 15분 자동`;
   data.meta.dataProvidedAt = `${m}.${d} (${days[kst.getUTCDay()]}) ${hh}:${mm}`;
   data.meta.sourceMode = okCount > 0 ? 'live' : 'snapshot';

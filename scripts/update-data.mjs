@@ -169,102 +169,38 @@ function classifySentiment(text) {
 
 function buildDigest(title, rawDesc, sentiment, affectedEtfs = []) {
   const desc = stripHtml(rawDesc);
-  const etfList = affectedEtfs.length ? affectedEtfs.join('·') : '미국 대표 ETF';
+  const etfList = affectedEtfs.length ? affectedEtfs.slice(0, 3).join('·') : 'SPLG·QQQM';
   const normTitle = title.replace(/\s+/g, '');
   const normDesc = desc.replace(/\s+/g, '');
   const hasRichDesc = desc.length >= 20 && hasMostlyKorean(desc) && !normDesc.startsWith(normTitle.slice(0, 16));
 
-  const what = hasRichDesc ? trimSummary(desc, 130) : `${title} 관련 최신 시장 동향이 전해졌습니다.`;
-
+  const what = hasRichDesc ? trimSummary(desc, 110) : title;
   let impact = '';
   let action = '';
-  if (/관세|무역|중국|유럽|트럼프|지정학|전쟁|중동/.test(title)) {
-    impact =
-      sentiment === 'positive'
-        ? `무역·지정학 긴장 완화로 ${etfList} 및 글로벌 공급망 투자심리에 긍정적입니다.`
-        : `관세·지정학 불확실성이 커지며 ${etfList}의 원가 부담과 단기 변동성이 확대될 수 있습니다.`;
-    action =
-      sentiment === 'positive'
-        ? '심리 개선 흐름을 확인하며 분할 매수 비중을 점진적으로 유지하세요.'
-        : '이슈 윤곽이 잡힐 때까지 반도체·레버리지 추격 매수는 피하고 분할 대응하세요.';
-  } else if (/연준|금리|FOMC|파월|물가|CPI|PCE|인플레이션/.test(title)) {
-    impact =
-      sentiment === 'positive'
-        ? `물가 진정·금리 완화 기대로 성장주(QQQM)와 장기국채(TLT)에 우호적인 환경입니다.`
-        : `물가·금리 경계감이 커지며 기술주 밸류에이션은 부담되고, 초단기채(SGOV)·배당주가 상대적으로 유리합니다.`;
-    action =
-      sentiment === 'positive'
-        ? '우량 지수(SPLG·QQQM)와 장기채(TLT) 중심으로 계획된 적립 매수를 이어가세요.'
-        : 'FOMC·CPI 발표 전후 변동성에 대비해 현금은 SGOV로 대기하고 나눠 진입하세요.';
-  } else if (/반도체|엔비디아|AI|나스닥|빅테크|애플|마이크로소프트/.test(title)) {
-    impact =
-      sentiment === 'positive'
-        ? `AI·빅테크 실적 및 수요 기대감이 ${etfList}의 상승 모멘텀을 지지합니다.`
-        : `AI 밸류에이션 부담과 차익실현 매물로 ${etfList}의 단기 등락폭이 커질 수 있습니다.`;
-    action =
-      sentiment === 'positive'
-        ? '과열 여부를 RSI로 점검하면서 QQQM·SPLG 중심으로 분할 접근하세요.'
-        : '200일 이동평균선 지지 여부를 확인한 뒤 천천히 분할 매수하는 전략이 안전합니다.';
-  } else if (/국채|채권|금값|금시세|달러|환율/.test(title)) {
-    impact =
-      sentiment === 'positive'
-        ? `안전자산 수급 개선 또는 환율 안정으로 ${etfList} 및 달러 환전 여건이 우호적입니다.`
-        : `금리·환율 변동성 확대로 ${etfList}의 단기 가격 출렁임에 유의해야 합니다.`;
-    action = '환율과 금리 추이를 함께 보며 주식·채권(TLT/SGOV) 비중 균형을 점검하세요.';
+  if (/관세|무역|중국|전쟁|중동|유가|원유/.test(title)) {
+    impact = sentiment === 'positive' ? `공급망·원가 압박 완화 (${etfList} 수혜)` : '물가·원가 압박 확대 (XLE·GLD 방어, 기술주 부담)';
+    action = sentiment === 'positive' ? '계획 비중 유지 · 분할 매수 지속' : '레버리지 진입 금지 · XLE·GLD·SGOV 점검';
+  } else if (/연준|금리|FOMC|파월|물가|CPI|PCE|국채|채권|고용/.test(title)) {
+    impact = sentiment === 'positive' ? `금리 부담 완화 (${etfList}·TLT 우호)` : `금리 상방 압력 (${etfList} 밸류 부담, SGOV 유리)`;
+    action = sentiment === 'positive' ? '10년물 하락 확인 시 QQQM·TLT 분할 진입' : '10년물 5% 구간 장기채 추격 보류 · SGOV 대기';
+  } else if (/반도체|엔비디아|AI|나스닥|빅테크|애플|마이크로소프트|구글|메타|테슬라/i.test(title)) {
+    impact = sentiment === 'positive' ? `AI·빅테크 실적 상향 재료 (${etfList})` : `AI 성장·마진 변동 변수 (${etfList})`;
+    action = sentiment === 'negative' ? '200일선 지지 확인 전 추격 매수 보류' : 'RSI 70 미만 구간 분할 접근';
   } else {
-    impact =
-      sentiment === 'positive'
-        ? `${etfList}의 수급과 실적 전망에 우호적인 흐름으로 분류된 이슈입니다.`
-        : sentiment === 'negative'
-          ? `단기 투자심리 위축으로 ${etfList}에 변동성이 커질 수 있는 경계 이슈입니다.`
-          : `${etfList}의 중기 방향성과 섹터 순환 흐름을 가늠할 참고 이슈입니다.`;
-    action =
-      sentiment === 'negative'
-        ? '일괄 매수보다 3~5회 분할 매수와 현금 비중 유지로 변동성에 대비하세요.'
-        : '기존 적립식 투자 원칙을 유지하며 관련 ETF 신호등 점수를 함께 확인하세요.';
+    impact = sentiment === 'positive' ? `${etfList} 실적·수급 상향 재료` : sentiment === 'negative' ? `${etfList} 단기 하락 압력 재료` : `${etfList} 방향성 점검 재료`;
+    action = sentiment === 'negative' ? '추격 매수 보류 · 3~4회 분할 진입' : '목표 가격구간 확인 후 분할 매수';
   }
-
   return { what, impact, action };
 }
 
 function buildSmartSummary(title, rawDesc, sentiment) {
   const desc = stripHtml(rawDesc);
-  // 설명이 제목과 거의 같거나 너무 짧으면 핵심 영향 요약 자동 생성
   const normTitle = title.replace(/\s+/g, '');
   const normDesc = desc.replace(/\s+/g, '');
   if (desc.length >= 18 && !normDesc.startsWith(normTitle.slice(0, 18)) && hasMostlyKorean(desc)) {
-    return trimSummary(desc, 92);
+    return trimSummary(desc, 88);
   }
-  if (/관세|무역|중국|유럽|트럼프|지정학|전쟁|중동/.test(title)) {
-    return sentiment === 'positive'
-      ? '무역·지정학 긴장 완화 조짐 → 글로벌 공급망·증시 투자심리 개선 요인'
-      : '관세·지정학 불확실성 확대 → 반도체·다국적 기업 마진 부담 및 변동성 주의';
-  }
-  if (/연준|금리|FOMC|파월|물가|CPI|PCE|인플레이션/.test(title)) {
-    return sentiment === 'positive'
-      ? '물가 둔화·금리 완화 기대 → 성장주(QQQM) 및 장기국채(TLT)에 우호적'
-      : '고물가·긴축 경계 확대 → 기술주 밸류에이션 부담, 초단기채(SGOV)·배당주 유리';
-  }
-  if (/반도체|엔비디아|AI|나스닥|빅테크|애플|마이크로소프트/.test(title)) {
-    return sentiment === 'positive'
-      ? 'AI·빅테크 실적 및 수요 모멘텀 강화 → QQQM·SOXX·SMH 상승 동력'
-      : 'AI 밸류에이션·차익실현 압력 → 반도체·기술주 단기 변동성 경계 필요';
-  }
-  if (/국채|채권|금값|금시세|달러|환율/.test(title)) {
-    return sentiment === 'positive'
-      ? '안전자산·채권 수급 개선 또는 환율 안정 흐름 → 방어 자산 및 분할 환전 우호적'
-      : '금리·강달러 변동성 확대 → 채권(TLT)·금(GLD) 및 환전 타이밍 분할 대응 권장';
-  }
-  if (/배당|가치주|SCHD|JEPI|JEPQ/.test(title)) {
-    return sentiment === 'positive'
-      ? '현금흐름 우량 배당·가치주 관심 확대 → 하락장 방어 및 월배당 매력 부각'
-      : '금리 부담으로 배당주 단기 탄력 둔화 → 장기 적립식 분할 접근 유효';
-  }
-  return sentiment === 'positive'
-    ? '미국 증시 및 관련 ETF 수급·실적에 긍정적인 모멘텀으로 평가되는 이슈'
-    : sentiment === 'negative'
-      ? '단기 투자심리 위축 및 변동성 확대 요인으로 분할 대응이 필요한 이슈'
-      : '미국 시장 방향성과 섹터 흐름을 점검하기 위해 참고할 핵심 이슈';
+  return buildDigest(title, rawDesc, sentiment, detectAffectedEtfs(title)).impact;
 }
 
 function detectAffectedEtfs(text) {

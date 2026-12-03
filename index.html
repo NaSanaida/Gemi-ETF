@@ -5,12 +5,12 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <meta name="theme-color" content="#ffffff" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
-  <meta name="description" content="미국 ETF 24종·미국주식 20종 매수 신호등, 매력 가격구간, 환전 타이밍, 글로벌 스토리, 매수·환전 일지와 포트폴리오 분석을 한눈에 확인하세요." />
+  <meta name="description" content="미국 ETF 36종·미국주식 36종 실시간 신호등, 환전 타이밍, 미국 거시지표·외신 속보, 매수·환전 일지" />
   <title>제미나이 경제 — 미국 ETF · 주식 · 환전 · 거시 브리핑</title>
   <link rel="manifest" href="./manifest.json" />
   <link rel="icon" type="image/svg+xml" href="./icon.svg" />
   <link rel="apple-touch-icon" href="./icon.svg" />
-  <link rel="stylesheet" href="./styles.css?v=42" />
+  <link rel="stylesheet" href="./styles.css?v=44" />
 </head>
 <body>
   <!-- 상단 헤더 -->
@@ -84,16 +84,14 @@
         <div class="list-header">
           <div>
             <h2 class="section-title"><span id="marketListTitle">미국 ETF 신호등</span> <span class="count-muted" id="etfCountLabel">36</span></h2>
-            <p class="section-sub" id="marketListSub">종목을 누르면 매력 가격구간·6가지 근거·관련 뉴스 요약이 열립니다</p>
+            <p class="section-sub" id="marketListSub">클릭 시 추세·가격구간·6대 객관 기준·한글 기사 표시</p>
           </div>
           <select class="minimal-select" id="etfSortSelect" aria-label="정렬 기준">
             <option value="score">매력도 높은순</option>
-            <option value="flowBuy">매수 많은순 (순유입)</option>
-            <option value="flowSell">매도 많은순 (순유출)</option>
+            <option value="changeDesc">오늘 상승순</option>
+            <option value="changeAsc">오늘 하락순</option>
             <option value="mdd">고점 대비 낙폭순</option>
-            <option value="news">호재 많은순</option>
             <option value="yield">배당 높은순</option>
-            <option value="change">일간 등락순</option>
           </select>
         </div>
 
@@ -135,7 +133,7 @@
         <div class="list-header">
           <div>
             <h2 class="section-title">미국 핵심 경제 지표 (10종)</h2>
-            <p class="section-sub">성장·물가·장단기 국채금리·국제유가·신용위험까지 클릭해 그래프로 확인하세요</p>
+            <p class="section-sub">지표 클릭 시 추이 그래프·구간 기준·영향 ETF 표시</p>
           </div>
         </div>
         <div class="macro-grid" id="macroIndicatorsGrid"></div>
@@ -146,8 +144,8 @@
       <div class="surface section-card">
         <div class="list-header">
           <div>
-            <h2 class="section-title">지금 세계 경제 스토리</h2>
-            <p class="section-sub">현재 시장이 왜 흔들리는지 4단계 인과 흐름으로 한눈에 이해하세요</p>
+            <h2 class="section-title">현재 시장 요약 (4단계)</h2>
+            <p class="section-sub">실시간 유가·물가·국채금리·VIX·환율 기준 자동 갱신</p>
           </div>
         </div>
         <div class="story-flow" id="globalStoryFlow"></div>
@@ -157,8 +155,8 @@
       <div class="surface section-card">
         <div class="list-header">
           <div>
-            <h2 class="section-title">전쟁 · 지정학 · 돌발 변수 체크</h2>
-            <p class="section-sub">경제 지표 외에 증시와 환율을 흔드는 글로벌 리스크와 영향 ETF</p>
+            <h2 class="section-title">핵심 리스크 · 돌발 변수</h2>
+            <p class="section-sub">유가·10년물·관세·AI 경쟁 변수와 수혜/주의 ETF</p>
           </div>
         </div>
         <div class="geo-grid" id="geopoliticsGrid"></div>
@@ -168,8 +166,8 @@
       <div class="surface section-card">
         <div class="list-header">
           <div>
-            <h2 class="section-title">국제 정황 뉴스 요약본</h2>
-            <p class="section-sub">외부 사이트 이동 없이 제목을 누르면 핵심·영향·대응 요약이 바로 펼쳐집니다</p>
+            <h2 class="section-title">미국 증시 · 글로벌 경제 속보</h2>
+            <p class="section-sub">Bloomberg·WSJ·MarketWatch·CNBC·국내 경제지 실시간 수집 (제목 클릭 시 핵심·영향·대응)</p>
           </div>
           <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
             <button class="ghost-btn" id="toggleAllNewsBtn" type="button" style="height:32px; font-size:0.78rem;">전체 펼치기</button>
@@ -189,8 +187,8 @@
       <div class="surface section-card">
         <div class="list-header">
           <div>
-            <h2 class="section-title">다가오는 주요 일정</h2>
-            <p class="section-sub">발표일 전후로는 변동성이 커지니 분할 매수가 안전해요</p>
+            <h2 class="section-title">다가오는 미국 핵심 일정</h2>
+            <p class="section-sub">오늘(KST) 기준 D-Day 자동 계산 · 발표 전후 변동성 주의</p>
           </div>
         </div>
         <div class="cal-list" id="macroCalendarList"></div>
@@ -359,10 +357,10 @@
 
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
-  <script src="./qr.js?v=42"></script>
-  <script src="./realtime-config.js?v=42"></script>
-  <script src="./shared-sync.js?v=42"></script>
-  <script src="./data/market-data.js?v=42"></script>
-  <script src="./app.js?v=42"></script>
+  <script src="./qr.js?v=44"></script>
+  <script src="./realtime-config.js?v=44"></script>
+  <script src="./shared-sync.js?v=44"></script>
+  <script src="./data/market-data.js?v=44"></script>
+  <script src="./app.js?v=44"></script>
 </body>
 </html>

@@ -211,6 +211,19 @@
     });
   }
 
+  const MACRO_PLAIN_MEANING = {
+    gdp: '미국 경제가 1년간 얼마나 성장하는지 나타내는 지표 (2% 이상이면 경기 탄탄)',
+    cpi: '미국 소비자가 체감하는 생활물가 상승률 (연준 목표 2%보다 높으면 금리 인하 어려움)',
+    fed: '미국 중앙은행(연준)이 정하는 기준금리 (전 세계 대출·예금·주가 평가의 출발점)',
+    unemp: '일할 의사가 있는 미국인 중 실업자 비율 (4%대면 고용 안정, 5%↑면 침체 경계)',
+    spread: '미국 10년물 금리에서 2년물 금리를 뺀 값 (마이너스 역전이면 경기침체 경고, 플러스면 정상)',
+    vix: '앞으로 30일간 미국 S&P500이 얼마나 크게 출렁일지 수치화 (20↑ 주의, 25↑ 공포)',
+    oil: '국제 원유(WTI) 가격 ($85↑이면 운송·제조 원가 상승 → 물가 재자극)',
+    us10y: '미국 정부 10년 만기 국채금리 — 전 세계 주식·채권·대출의 기준 (5%↑이면 성장주·장기채 압박)',
+    us2y: '연준의 향후 1~2년 기준금리 방향을 가장 빠르게 반영하는 단기 국채금리',
+    hy: '신용등급이 낮은 기업이 국채보다 추가로 내는 이자 (4%↓ 신용 안정, 5%↑ 부도 위험 확대)'
+  };
+
   function renderDetail() {
     const ind = marketData.macro.indicators.find((x) => x.id === currentId) || marketData.macro.indicators[0];
     document.title = `${ind.name} 상세 분석 — 제미나이 경제`;
@@ -240,6 +253,8 @@
           <span class="eyebrow-text">${esc(ind.name)} · ${esc(ind.period)}</span>
           <span class="status-pill ${ind.light}"><i class="sdot ${ind.light}"></i>${esc(ind.tag)}</span>
         </div>
+
+        ${MACRO_PLAIN_MEANING[ind.id] ? `<div class="macro-plain-def" style="margin:0 0 12px; font-size:0.82rem; padding:7px 11px;"><strong>쉽게 이해하기:</strong> ${esc(MACRO_PLAIN_MEANING[ind.id])}</div>` : ''}
 
         <div style="display:flex; align-items:baseline; gap:12px; flex-wrap:wrap; margin-bottom:8px;">
           <span class="fx-rate-big num">${esc(ind.value)}</span>
@@ -274,8 +289,8 @@
       <div class="surface">
         <div class="list-header" style="margin-bottom:12px;">
           <div>
-            <h2 class="section-title">구간별 해석 기준</h2>
-            <p class="section-sub">현재 수치가 어느 구간인지 한눈에 확인하세요</p>
+            <h2 class="section-title">구간별 판단 기준</h2>
+            <p class="section-sub">현재 수치 위치와 대응 구간</p>
           </div>
         </div>
         <div class="plan-list">
@@ -303,7 +318,7 @@
         <div class="list-header" style="margin-bottom:12px;">
           <div>
             <h2 class="section-title">ETF별 영향 (수혜 vs 부담)</h2>
-            <p class="section-sub">종목을 누르면 해당 ETF 신호등 상세로 바로 이동합니다</p>
+            <p class="section-sub">종목 클릭 시 신호등 상세 이동</p>
           </div>
         </div>
         <div class="pros-cons" style="margin-bottom:0;">
@@ -334,6 +349,122 @@
     mountMacroChart($('#macroChartStage'), ind);
   }
 
+  function formatKstShort(iso) {
+    const d = new Date(iso);
+    if (Number.isNaN(d.getTime())) return '';
+    const kst = new Date(d.getTime() + (d.getTimezoneOffset() + 540) * 60000);
+    return `${String(kst.getMonth() + 1).padStart(2, '0')}.${String(kst.getDate()).padStart(2, '0')} ${String(kst.getHours()).padStart(2, '0')}:${String(kst.getMinutes()).padStart(2, '0')}`;
+  }
+
+  async function refreshLiveMacroQuotes() {
+    const base = String(window.GEMINI_LIVE_CONFIG?.workerUrl || '').trim().replace(/\/+$/, '');
+    if (!base || !marketData?.macro?.indicators) return;
+    const fetchJson = async (url) => {
+      try {
+        const ctrl = new AbortController();
+        const t = setTimeout(() => ctrl.abort(), 5000);
+        const r = await fetch(url, { cache: 'no-store', signal: ctrl.signal });
+        clearTimeout(t);
+        return r.ok ? await r.json() : null;
+      } catch {
+        return null;
+      }
+    };
+    const [qPack, fPack] = await Promise.all([
+      fetchJson(`${base}/?symbols=${encodeURIComponent('^VIX,CL=F,^TNX')}`),
+      fetchJson(`${base}/?macro=1`)
+    ]);
+    const inds = marketData.macro.indicators;
+    const todayShort = new Date().toISOString().slice(2, 10);
+    const setHist = (ind, d, v) => {
+      if (!Array.isArray(ind.history)) ind.history = [];
+      const last = ind.history[ind.history.length - 1];
+      if (last && last.date === d) last.value = v;
+      else ind.history.push({ date: d, value: v });
+    };
+    const syncZones = (ind, idx) => {
+      if (Array.isArray(ind?.zones)) ind.zones.forEach((z, i) => { z.current = i === idx; });
+    };
+    let changed = false;
+    if (qPack?.ok && qPack.quotes) {
+      const q = qPack.quotes;
+      const vix = inds.find((x) => x.id === 'vix');
+      if (vix && q['^VIX']?.price) {
+        const v = q['^VIX'].price;
+        vix.value = String(v);
+        vix.numValue = v;
+        if (q['^VIX'].prev) vix.prev = String(q['^VIX'].prev);
+        vix.light = v < 18 ? 'green' : v < 25 ? 'yellow' : 'red';
+        vix.tag = v < 18 ? '변동성 안정' : v < 25 ? '경계 완화' : '변동성 확대';
+        vix.impact = v < 18 ? '18 미만 · 변동성 안정, 정기 분할 매수 적합' : v < 25 ? '18~24 구간 · 급락 공포 진정, 우량주 분할 매수' : '25 이상 · 급등락 구간, 레버리지 금지';
+        vix.verdictHeadline = `VIX ${v} — ${vix.impact}`;
+        vix.period = `실시간 (${todayShort.slice(3)})`;
+        setHist(vix, todayShort, v);
+        syncZones(vix, v < 18 ? 0 : v < 25 ? 1 : 2);
+        changed = true;
+      }
+      const oil = inds.find((x) => x.id === 'oil');
+      if (oil && q['CL=F']?.price) {
+        const v = q['CL=F'].price;
+        oil.value = `$${v.toFixed(2)}`;
+        oil.numValue = v;
+        if (q['CL=F'].prev) oil.prev = `$${q['CL=F'].prev.toFixed(2)}`;
+        oil.light = v <= 75 ? 'green' : v <= 84 ? 'yellow' : 'red';
+        oil.tag = v <= 75 ? '물가 안정' : v <= 84 ? '경계 구간' : '$85 돌파 · 물가 자극';
+        oil.impact = v <= 75 ? '$75 이하 · 물가 하향 기여, 성장주 유리' : v <= 84 ? '$76~84 · 인플레 경계, 에너지 일부 헤지' : '$85 돌파 · 인플레 재자극, 에너지(XLE) 유리·기술주 부담';
+        oil.verdictHeadline = `WTI $${v.toFixed(2)} — ${oil.impact}`;
+        oil.period = `실시간 (${todayShort.slice(3)})`;
+        setHist(oil, todayShort, v);
+        syncZones(oil, v <= 75 ? 0 : v <= 84 ? 1 : 2);
+        changed = true;
+      }
+      const tnx = inds.find((x) => x.id === 'us10y');
+      if (tnx && q['^TNX']?.price) {
+        const v = q['^TNX'].price;
+        tnx.value = `${v.toFixed(2)}%`;
+        tnx.numValue = v;
+        if (q['^TNX'].prev) tnx.prev = `${q['^TNX'].prev.toFixed(2)}%`;
+        tnx.light = v <= 4.2 ? 'green' : v < 5.0 ? 'yellow' : 'red';
+        tnx.tag = v <= 4.2 ? '금리 안정' : v < 5.0 ? '고금리 경계' : '5% 돌파 · 금리 압박';
+        tnx.impact = v <= 4.2 ? '4.2% 이하 · 성장주·장기채(TLT) 우호' : v < 5.0 ? '4.2~4.9% · 고금리 부담, 배당·단기채 병행' : '5.0% 돌파 · 장기채(TLT)·고밸류 기술주 압박, SGOV 유리';
+        tnx.verdictHeadline = `미국 10년물 ${v.toFixed(2)}% — ${tnx.impact}`;
+        tnx.period = `실시간 (${todayShort.slice(3)})`;
+        setHist(tnx, todayShort, v);
+        syncZones(tnx, v <= 4.2 ? 0 : v < 5.0 ? 1 : 2);
+        changed = true;
+      }
+      if (qPack.marketTimeIso) {
+        marketData.meta.updatedLabel = `실시간 ${formatKstShort(qPack.marketTimeIso)} · LIVE`;
+      }
+    }
+    if (fPack?.ok && fPack.fred) {
+      const fr = fPack.fred;
+      const applyF = (id, item, fmt) => {
+        const ind = inds.find((x) => x.id === id);
+        if (!ind || !item || !Number.isFinite(Number(item.value))) return;
+        const v = Math.round(Number(item.value) * 100) / 100;
+        ind.numValue = v;
+        ind.value = fmt(v);
+        if (Number.isFinite(Number(item.prev))) ind.prev = fmt(Math.round(Number(item.prev) * 100) / 100);
+        if (item.date) {
+          ind.period = `${item.date.slice(2, 7).replace('-', '.')} 발표 (${item.date.slice(5)})`;
+          setHist(ind, item.date.slice(2, 10), v);
+        }
+        changed = true;
+      };
+      applyF('us2y', fr.us2y, (v) => `${v.toFixed(2)}%`);
+      applyF('spread', fr.spread, (v) => `${v >= 0 ? '+' : ''}${v.toFixed(2)}%`);
+      applyF('hy', fr.hy, (v) => `${v.toFixed(2)}%`);
+      applyF('unemp', fr.unemp, (v) => `${v.toFixed(1)}%`);
+      applyF('gdp', fr.gdp, (v) => `${v.toFixed(1)}%`);
+      applyF('cpi', fr.cpi, (v) => `${v.toFixed(1)}%`);
+    }
+    if (changed) {
+      renderSwitcher();
+      renderDetail();
+    }
+  }
+
   async function init() {
     initTheme();
     bindBackButton();
@@ -344,8 +475,16 @@
       marketData = window.MARKET_DATA;
     }
     if (!marketData) return;
+    // 메인 앱에서 동기화한 최신 라이브 캐시가 있으면 우선 반영
+    try {
+      const cached = JSON.parse(localStorage.getItem('etf_pulse_live_cache_v1') || 'null');
+      if (cached?.macro?.indicators?.length && cached.meta?.updatedAt && new Date(cached.meta.updatedAt) > new Date(marketData.meta?.updatedAt || 0)) {
+        marketData = cached;
+      }
+    } catch {}
     renderSwitcher();
     renderDetail();
+    refreshLiveMacroQuotes();
   }
 
   init();

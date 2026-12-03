@@ -3301,3 +3301,104 @@ a {
     gap: 4px;
   }
 }
+
+/* ==================== v44 객관 6대 체크보드 · 쉬운 뜻 · 한글 기사 버튼 ==================== */
+.obj-check-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+
+@media (max-width: 720px) {
+  .obj-check-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+.obj-check-card {
+  padding: 13px 14px;
+  border-radius: var(--radius-md);
+  background: var(--surface-sub);
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.oc-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+
+.oc-top strong {
+  font-size: 0.84rem;
+  color: var(--ink-1);
+}
+
+.oc-val {
+  font-size: 1.05rem;
+  font-weight: 800;
+  color: var(--ink-1);
+  margin-top: 2px;
+}
+
+.oc-rule {
+  font-size: 0.72rem;
+  font-weight: 600;
+  color: var(--ink-3);
+}
+
+.oc-meaning {
+  font-size: 0.8rem;
+  color: var(--ink-2);
+  line-height: 1.45;
+  margin-top: 2px;
+}
+
+.macro-plain-def {
+  font-size: 0.74rem;
+  font-weight: 600;
+  color: var(--blue);
+  background: var(--blue-bg);
+  padding: 4px 8px;
+  border-radius: 7px;
+  margin-top: 6px;
+  line-height: 1.38;
+}
+
+.news-link-row {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  flex-wrap: wrap;
+  margin-top: 8px;
+  padding-top: 8px;
+  border-top: 1px dashed var(--divider);
+}
+
+.news-read-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 6px 11px;
+  border-radius: 9px;
+  font-size: 0.78rem;
+  font-weight: 700;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  color: var(--ink-1);
+  text-decoration: none;
+  transition: border-color 0.14s ease, background 0.14s ease;
+}
+
+.news-read-btn:hover {
+  border-color: var(--blue);
+  color: var(--blue);
+}
+
+.news-read-btn.primary {
+  background: var(--blue-bg);
+  border-color: transparent;
+  color: var(--blue);
+}

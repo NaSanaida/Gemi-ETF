@@ -137,24 +137,134 @@
     return { cls: 'yellow', label: '중립' };
   }
 
-  // 기사별 3포인트 인앱 요약본 생성 (데이터에 digest가 있으면 우선 사용, 없으면 자동 생성)
+  const AI_FLUFF_RE = /분류된 이슈|우호적인 흐름입니다|모멘텀으로|관련 최신 시장 소식이 전해졌습니다|참고 이슈입니다|기존 적립식 투자 원칙|방향성과 섹터 흐름을 점검|투자심리를 지지|등락폭이 확대될 수|진입 속도를 조절할 필요|매력이 높아집니다|탄력이 제한될 수|리스크 요인입니다/i;
+
+  function cleanNewsItem(n, fallbackTicker = '') {
+    if (!n) return n;
+    const title = String(n.title || '').trim();
+    const etfs = Array.isArray(n.affectedEtfs) && n.affectedEtfs.length
+      ? n.affectedEtfs
+      : (fallbackTicker ? [fallbackTicker] : ['SPLG', 'QQQM']);
+    const etfStr = etfs.slice(0, 3).join('·');
+    const sent = n.sentiment || 'neutral';
+    const rawSum = String(n.summary || '').trim();
+    const rawWhat = String(n.digest?.what || '').trim();
+
+    // 실제 기사 리드문(제목과 겹치지 않고 AI 상투어가 아닌 본문)만 채택
+    const isRealLead = (s) => {
+      if (!s || s.length < 18) return false;
+      if (AI_FLUFF_RE.test(s)) return false;
+      const nt = title.replace(/\s+/g, '').slice(0, 14);
+      const ns = s.replace(/\s+/g, '');
+      if (nt && ns.startsWith(nt)) return false;
+      return true;
+    };
+
+    const lead = isRealLead(rawSum) ? rawSum : isRealLead(rawWhat) ? rawWhat : '';
+
+    let impact = '';
+    let action = '';
+    if (/관세|무역|중국|전쟁|중동|유가|원유|OPEC/i.test(title)) {
+      impact = sent === 'positive'
+        ? `공급망·원가 압박 완화 (${etfStr} 수혜)`
+        : `물가·원가 압박 확대 (에너지 XLE·금 GLD 방어, 기술주 부담)`;
+      action = sent === 'positive'
+        ? '계획 비중 유지 · 분할 매수 지속'
+        : '레버리지 진입 금지 · XLE·GLD·SGOV 비중 점검';
+    } else if (/연준|금리|FOMC|파월|물가|CPI|PCE|국채|채권|고용|실업|GDP/i.test(title)) {
+      impact = sent === 'positive'
+        ? `금리 부담 완화 (${etfStr}·장기채 TLT 우호)`
+        : `금리 상방 압력 (${etfStr} 밸류에이션 부담, SGOV 유리)`;
+      action = sent === 'positive'
+        ? '10년물 하락 확인 시 QQQM·TLT 분할 진입'
+        : '10년물 5% 구간 장기채 추격 보류 · SGOV 대기';
+    } else if (/엔비디아|반도체|TSMC|브로드컴|AI|클라우드|나스닥|애플|마이크로소프트|구글|메타|테슬라|아마존|세일즈포스|스노우플레이크|Salesforce|Snowflake/i.test(title)) {
+      impact = sent === 'positive'
+        ? `AI·빅테크 실적 상향 재료 (${etfStr})`
+        : sent === 'negative'
+          ? `AI 성장·마진 우려 부각 (${etfStr} 단기 압박)`
+          : `빅테크 경쟁·투자 구도 변화 (${etfStr} 영향)`;
+      action = sent === 'negative'
+        ? '실적·200일선 지지 확인 전 추격 매수 보류'
+        : 'RSI 70 미만 구간에서만 분할 접근';
+    } else if (/환율|달러|원달러|금값|국제금/i.test(title)) {
+      impact = sent === 'positive'
+        ? `환율·안전자산 안정 (${etfStr})`
+        : `환율·달러 변동 확대 (${etfStr} 원화 수익률 변동)`;
+      action = '원/달러 1년 하위 40% 이하 구간 분할 환전';
+    } else {
+      impact = sent === 'positive'
+        ? `${etfStr} 실적·목표가 상향 재료`
+        : sent === 'negative'
+          ? `${etfStr} 단기 하락 압력 재료`
+          : `${etfStr} 방향성 점검 재료`;
+      action = sent === 'negative'
+        ? '추격 매수 보류 · 3~4회 분할 진입'
+        : '목표 가격구간(적극·적정) 확인 후 분할 매수';
+    }
+
+    const cleanSummary = lead
+      ? (lead.length > 88 ? `${lead.slice(0, 87)}…` : lead)
+      : impact;
+
+    return {
+      ...n,
+      affectedEtfs: etfs,
+      summary: cleanSummary,
+      digest: {
+        what: lead || title,
+        impact,
+        action
+      }
+    };
+  }
+
+  function isEnglishNewsItem(n) {
+    if (n?.isEnglish) return true;
+    const src = String(n?.source || '');
+    const url = String(n?.url || '');
+    if (/^(bloomberg|cnbc|wsj|reuters|marketwatch|financial times|ft|yahoo|barron|seeking)/i.test(src.trim())) return true;
+    if (/bloomberg\.com|wsj\.com|cnbc\.com|marketwatch\.com|reuters\.com|ft\.com|finance\.yahoo\.com|barrons\.com/i.test(url)) return true;
+    return false;
+  }
+
+  function buildNewsLinksHtml(n) {
+    const rawUrl = String(n?.url || '').trim();
+    const hasHttp = /^https?:\/\//i.test(rawUrl);
+    const title = String(n?.title || '').trim();
+    const naverKw = title
+      .replace(/[\[\]"'“”‘’()…,.!?·]/g, ' ')
+      .split(/\s+/)
+      .filter((w) => w.length >= 2)
+      .slice(0, 5)
+      .join(' ');
+    const naverUrl = `https://search.naver.com/search.naver?where=news&query=${encodeURIComponent(naverKw || '미국 증시')}`;
+
+    if (isEnglishNewsItem(n)) {
+      const gTransUrl = hasHttp
+        ? `https://translate.google.com/translate?sl=en&tl=ko&u=${encodeURIComponent(rawUrl)}`
+        : naverUrl;
+      return `
+        <div class="news-link-row">
+          <a class="news-read-btn primary" href="${esc(gTransUrl)}" target="_blank" rel="noopener noreferrer">한글 번역 전문 ↗</a>
+          <a class="news-read-btn" href="${esc(naverUrl)}" target="_blank" rel="noopener noreferrer">국내 관련 기사 ↗</a>
+        </div>
+      `;
+    }
+    if (hasHttp) {
+      return `
+        <div class="news-link-row">
+          <a class="news-read-btn primary" href="${esc(rawUrl)}" target="_blank" rel="noopener noreferrer">한국어 원문 보기 ↗</a>
+        </div>
+      `;
+    }
+    return '';
+  }
+
+  // 기사별 3포인트 인앱 요약본 반환
   function getNewsDigest(n, fallbackTicker = '') {
-    if (n.digest && n.digest.what) return n.digest;
-    const etfText = (n.affectedEtfs && n.affectedEtfs.length) ? n.affectedEtfs.join('·') : (fallbackTicker || '미국 주요 ETF');
-    const what = `${n.title} — ${n.summary || '관련 시장 흐름을 요약한 소식입니다.'}`;
-    const impact =
-      n.sentiment === 'positive'
-        ? `${etfText}의 수급·실적 기대감을 높여주는 우호적 재료입니다.`
-        : n.sentiment === 'negative'
-          ? `단기 변동성을 키우거나 ${etfText}에 부담을 줄 수 있는 리스크 요인입니다.`
-          : `${etfText}의 단기 방향성과 섹터 흐름을 점검할 참고 이슈입니다.`;
-    const action =
-      n.sentiment === 'negative'
-        ? '이슈가 진정될 때까지 일괄 매수 대신 분할 매수·현금 비중 유지로 대응하세요.'
-        : n.sentiment === 'positive'
-          ? '기존 적립식 전략을 유지하되, 단기 과열(RSI 70↑) 여부만 함께 확인하세요.'
-          : '다른 핵심 지표(환율·VIX)와 함께 보며 무리한 추격 매수는 피하세요.';
-    return { what, impact, action };
+    const cleaned = cleanNewsItem(n, fallbackTicker);
+    return cleaned.digest;
   }
 
   function showToast(msg) {
@@ -401,34 +511,40 @@
           : meta.sourceMode === 'live'
             ? '15분 자동수집'
             : '기준 스냅샷';
-    $('#sourceModeBadge').textContent = `${sourceBase} · v42`;
-    $('#heroHeadline').textContent = overview.headline || '분할 매수 · 방어 우선';
+    $('#sourceModeBadge').textContent = `${sourceBase} · v44`;
+    $('#heroHeadline').textContent = overview.headline || '우량 지수·배당 분할 매수';
     const subEl = $('#heroSubline');
-    if (subEl) subEl.textContent = overview.subHeadline || '환율은 유리, 증시는 불안. 우량·배당부터 나눠 담으세요.';
+    if (subEl) subEl.textContent = overview.subHeadline || '';
 
     const cpiInd = macro.indicators.find((i) => i.id === 'cpi');
     const gdpInd = macro.indicators.find((i) => i.id === 'gdp');
     const vixInd = macro.indicators.find((i) => i.id === 'vix');
+    const us10yInd = macro.indicators.find((i) => i.id === 'us10y');
+    const oilInd = macro.indicators.find((i) => i.id === 'oil');
 
     // 1) 환율 시각화 데이터
     const fxVals = (fx.history || []).map((p) => Number(p.value));
     const fxAvg = fxVals.length ? +(fxVals.reduce((a, b) => a + b, 0) / fxVals.length).toFixed(1) : fx.ma60;
     const fxFromHigh = +(fx.usdKrw - fx.high52w).toFixed(1);
     const fxStroke = fx.light === 'green' ? '#00c471' : fx.light === 'yellow' ? '#ff9f0a' : '#f04452';
+    const fxPosLabel = fx.percentile1Y <= 40 ? '저평가' : fx.percentile1Y <= 70 ? '중립' : '고점권';
 
     // 2) 시장 심리(공포지수 + VIX) 시각화 데이터
     const fgVal = overview.marketSentiment.fearGreed;
     const vixCur = Number(overview.marketSentiment.vix) || 20;
-    const vixPrev = vixInd ? Number(vixInd.prev) : 24.6;
+    const vixPrev = vixInd ? parseFloat(String(vixInd.prev).replace(/[^0-9.\-]/g, '')) || vixCur : vixCur;
     const vixDiff = +(vixCur - vixPrev).toFixed(1);
     const vixBarPct = Math.min(100, Math.round((vixCur / 40) * 100)); // 0~40 스케일, 20이 50%
 
-    // 3) 미국 경기(물가 CPI 추이 + 목표 2% 비교 막대)
-    const cpiVals = (cpiInd?.history || []).map((p) => Number(p.value));
+    // 3) 미국 금리·유가·경기 (실시간 10년물 + WTI + CPI/GDP)
+    const us10yNum = Number(us10yInd?.numValue) || 4.85;
+    const oilNum = Number(oilInd?.numValue) || 83.4;
     const cpiNum = Number(cpiInd?.numValue) || 3.8;
     const gdpNum = Number(gdpInd?.numValue) || 4.3;
-    const cpiBarPct = Math.min(100, Math.round((cpiNum / 6) * 100)); // 0~6% 스케일, 2%가 33%
-    const gdpBarPct = Math.min(100, Math.round((gdpNum / 6) * 100));
+    const us10yVals = (us10yInd?.history || []).map((p) => Number(p.value));
+    const us10yColor = us10yNum >= 5.0 ? '#f04452' : us10yNum >= 4.5 ? '#ff9f0a' : '#00c471';
+    const oilBarPct = Math.min(100, Math.round((oilNum / 110) * 100));
+    const cpiBarPct = Math.min(100, Math.round((cpiNum / 6) * 100));
 
     $('#overviewSignals').innerHTML = `
       <!-- 카드 1: 환전 타이밍 (1년 추이 + 최저~최고 위치 바) -->
@@ -451,7 +567,7 @@
           </div>
           <div class="mini-range-labels">
             <span>최저 ${Math.round(fx.low52w)}</span>
-            <strong>하위 ${fx.percentile1Y}% (싼 편)</strong>
+            <strong>하위 ${fx.percentile1Y}% (${fxPosLabel})</strong>
             <span>최고 ${Math.round(fx.high52w)}</span>
           </div>
         </div>
@@ -478,35 +594,35 @@
         </div>
       </button>
 
-      <!-- 카드 3: 미국 경기 (물가 추이 + 목표 2% 대비 비교 막대) -->
+      <!-- 카드 3: 미국 금리·유가·경기 (실시간 10년물 추이 + 유가/물가 막대) -->
       <button class="logic-cell viz-card" type="button" data-goto="macro">
         <div class="logic-top">
-          <span class="logic-label">3. 미국 경기</span>
+          <span class="logic-label">3. 미국 금리·물가</span>
           <span class="status-pill ${overview.macroSignal.light}"><i class="sdot ${overview.macroSignal.light}"></i>${esc(overview.macroSignal.label)}</span>
         </div>
         <div class="viz-val-row num">
-          <span class="logic-val">물가 ${cpiNum}%</span>
-          <span class="viz-delta bad">목표(2%) 대비 +${(cpiNum - 2).toFixed(1)}%p</span>
+          <span class="logic-val">10년물 ${us10yNum.toFixed(2)}%</span>
+          <span class="viz-delta ${us10yNum >= 5.0 ? 'bad' : us10yNum >= 4.5 ? '' : 'good'}">${us10yNum >= 5.0 ? '5% 돌파' : `성장 ${gdpNum}%`}</span>
         </div>
         <div class="viz-chart-box">
-          ${renderMiniTrendSvg(cpiVals, 2.0, '#f04452', '목표 2.0%')}
+          ${renderMiniTrendSvg(us10yVals.length >= 2 ? us10yVals : [4.3, us10yNum], 4.5, us10yColor, '경계 4.5%')}
         </div>
         <div class="dual-bars num">
           <div class="dual-bar-row">
-            <span>물가 <strong>${cpiNum}%</strong></span>
+            <span>유가 <strong>$${oilNum.toFixed(1)}</strong></span>
             <div class="ref-bar-track">
-              <div class="ref-bar-fill" style="width:${cpiBarPct}%; background:#f04452;"></div>
-              <div class="ref-bar-tick" style="left:33.3%;" title="목표 2%"></div>
+              <div class="ref-bar-fill" style="width:${oilBarPct}%; background:${oilNum >= 85 ? '#f04452' : oilNum >= 78 ? '#ff9f0a' : '#00c471'};"></div>
+              <div class="ref-bar-tick" style="left:72.7%;" title="경계 $80"></div>
             </div>
-            <em class="bad">높음</em>
+            <em class="${oilNum >= 85 ? 'bad' : oilNum <= 76 ? 'good' : ''}">${oilNum >= 85 ? '고유가' : oilNum >= 78 ? '경계' : '안정'}</em>
           </div>
           <div class="dual-bar-row">
-            <span>성장 <strong>${gdpNum}%</strong></span>
+            <span>물가 <strong>${cpiNum}%</strong></span>
             <div class="ref-bar-track">
-              <div class="ref-bar-fill" style="width:${gdpBarPct}%; background:#00c471;"></div>
-              <div class="ref-bar-tick" style="left:33.3%;" title="잠재 2%"></div>
+              <div class="ref-bar-fill" style="width:${cpiBarPct}%; background:${cpiNum >= 3.2 ? '#f04452' : cpiNum >= 2.5 ? '#ff9f0a' : '#00c471'};"></div>
+              <div class="ref-bar-tick" style="left:33.3%;" title="목표 2%"></div>
             </div>
-            <em class="good">탄탄</em>
+            <em class="${cpiNum >= 3.2 ? 'bad' : 'good'}">${cpiNum >= 3.2 ? '높음' : '안정'}</em>
           </div>
         </div>
       </button>
@@ -520,10 +636,10 @@
       });
     });
 
-    // 핵심 행동 3줄 (짧고 명확하게 + 종목 바로가기)
+    // 핵심 행동 3줄 (실시간 수치 + 종목 바로가기)
     const actions = overview.todayActions || [
-      { tag: '환전', light: 'green', text: '1,343원 · 분할 환전 유리', tickers: ['SGOV'] },
-      { tag: '매수', light: 'green', text: '우량·배당 중심 나눠 담기', tickers: ['SPLG', 'SCHD', 'VT'] },
+      { tag: '환전', light: fx.light, text: `${Math.round(fx.usdKrw).toLocaleString('ko-KR')}원 · 분할 환전`, tickers: ['SGOV'] },
+      { tag: '매수', light: 'green', text: '우량 지수·배당 분할 매수', tickers: ['SPLG', 'SCHD', 'VT'] },
       { tag: '주의', light: 'red', text: '3배 레버리지 추격 금지', tickers: ['SOXL', 'TQQQ', 'NRGU'] }
     ];
     const actEl = $('#todayActionList');
@@ -569,7 +685,7 @@
         <div class="list-header" style="margin-bottom:14px;">
           <div>
             <h2 class="section-title">지금 장세 추천 ETF TOP 3</h2>
-            <p class="section-sub">환율·금리·유가를 고려해 지금 가장 무난한 핵심 종목 3가지예요</p>
+            <p class="section-sub">실시간 환율·금리·유가와 종목 매력도 점수 기준 상위 3종</p>
           </div>
         </div>
         <div class="top-picks-grid" style="margin-bottom:0;">
@@ -599,7 +715,7 @@
         <div class="combo-head">
           <div>
             <h2 class="section-title">성향별 추천 운용 조합</h2>
-            <p class="section-sub">투자 예산을 입력하면 종목별 매수 금액이 자동으로 계산됩니다</p>
+            <p class="section-sub">예산 입력 시 종목별 매수 금액·수량 자동 계산</p>
           </div>
           <div class="signal-seg" id="comboTabBtns">
             ${portfolios
@@ -729,8 +845,8 @@
     if (subEl) {
       const cnt = isStock ? (state.data?.stocks || []).length : (state.data?.etfs || []).length;
       subEl.textContent = isStock
-        ? `서학개미 인기 개별주 ${cnt}종 · 종목을 누르면 매력 가격구간·PER·뉴스 요약이 열립니다`
-        : `미국 핵심 ETF ${cnt}종 · 종목을 누르면 매력 가격구간·6가지 근거·관련 뉴스 요약이 열립니다`;
+        ? `미국 개별주 ${cnt}종 · 클릭 시 200일선 추세·가격구간·실적 유의점·한글 기사 표시`
+        : `미국 핵심 ETF ${cnt}종 · 클릭 시 추세·가격구간·6대 객관 기준·한글 기사 표시`;
     }
     if (searchEl) {
       searchEl.placeholder = isStock
@@ -767,8 +883,8 @@
     const yld = (e) => parseFloat(String(e.dividendYield || '0').replace('%', '')) || 0;
 
     list.sort((a, b) => {
-      if (state.sortBy === 'flowBuy') return (b.flowScore || 0) - (a.flowScore || 0);
-      if (state.sortBy === 'flowSell') return (a.flowScore || 0) - (b.flowScore || 0);
+      if (state.sortBy === 'changeDesc' || state.sortBy === 'flowBuy') return b.changePct - a.changePct;
+      if (state.sortBy === 'changeAsc' || state.sortBy === 'flowSell') return a.changePct - b.changePct;
       if (state.sortBy === 'mdd') return a.mddFromHigh - b.mddFromHigh;
       if (state.sortBy === 'news') return posCnt(b) - posCnt(a);
       if (state.sortBy === 'yield') return yld(b) - yld(a);
@@ -792,19 +908,19 @@
 
     if (!list.length) {
       const label = state.marketType === 'stock' ? '미국주식' : 'ETF';
-      listEl.innerHTML = `<div style="padding:36px 0; text-align:center; color:var(--ink-3); font-size:0.9rem;">${state.category === '관심' ? `관심 종목(☆)을 눌러 자주 보는 ${label}을 담아보세요.` : `조건에 맞는 ${label}이 없습니다.`}</div>`;
+      listEl.innerHTML = `<div style="padding:36px 0; text-align:center; color:var(--ink-3); font-size:0.9rem;">${state.category === '관심' ? `관심 종목(☆)을 눌러 ${label}을 추가하세요.` : `조건에 맞는 ${label}이 없습니다.`}</div>`;
       return;
     }
 
     listEl.innerHTML = list
       .map((e) => {
         const up = e.changePct >= 0;
-        const pos = e.news.filter((n) => n.sentiment === 'positive').length;
-        const neg = e.news.filter((n) => n.sentiment === 'negative').length;
         const isFav = state.favs.includes(e.ticker);
-        const fs = Number(e.flowScore) || 0;
-        const flowCls = fs >= 20 ? 'up' : fs <= -20 ? 'down' : '';
-        const flowTag = e.flowLabel || (fs >= 20 ? '순매수' : fs <= -20 ? '순매도' : '균형');
+        const isLev = e.category === '레버리지' || ['SOXL', 'TQQQ', 'NRGU', 'SQQQ'].includes(e.ticker);
+        const isCash = e.ticker === 'SGOV' || e.ticker === 'SHY';
+        const aboveMa = (Number(e.ma200DiffPct) || 0) >= 0;
+        const trendCls = isLev ? 'down' : isCash ? 'up' : aboveMa ? 'up' : 'down';
+        const trendTag = isLev ? '3배 고위험' : isCash ? '달러 파킹' : aboveMa ? '상승추세' : '200일선↓';
         return `
         <div class="etf-row" data-ticker="${e.ticker}" role="button" tabindex="0">
           <div class="etf-row-left">
@@ -817,10 +933,10 @@
               </div>
               <div class="etf-meta-line">
                 <span class="status-pill ${e.light} mobile-only-badge"><i class="sdot ${e.light}"></i>${esc(e.actionBadge)} ${e.score}</span>
-                <span class="flow-mini ${flowCls}">${esc(flowTag)}</span>
-                <span class="news-mini-stat">
-                  <span><i class="sdot green"></i>호재 ${pos}</span>
-                  <span><i class="sdot red"></i>악재 ${neg}</span>
+                <span class="flow-mini ${trendCls}">${esc(trendTag)}</span>
+                <span class="news-mini-stat num">
+                  <span>고점비 ${e.mddFromHigh}%</span>
+                  <span>RSI ${e.rsi14}</span>
                 </span>
               </div>
             </div>
@@ -998,51 +1114,51 @@
           <button class="primary-sm-btn" type="button" id="quickLogBuyBtn">+ 이 종목 매수 일지 기록</button>
         </div>
 
-        ${etf.compareTip ? `<div class="compare-tip"><strong>선택 팁</strong><span>${esc(etf.compareTip)}</span></div>` : ''}
+        ${etf.assetType === 'stock' ? `<div class="compare-tip"><strong>개별주 체크</strong><span>개별 기업은 분기 실적 발표 전후 ±10% 급등락 가능. 실적 일정·PER(${esc(etf.per || '확인 필요')}) 확인 필수.</span></div>` : (etf.compareTip ? `<div class="compare-tip"><strong>비교 기준</strong><span>${esc(etf.compareTip)}</span></div>` : '')}
 
-        <div class="explain-title" style="margin-top:16px;">왜 이 신호인가요? (6가지 핵심 체크)</div>
+        <div class="explain-title" style="margin-top:16px;">왜 이 신호인가? (6가지 객관 기준)</div>
         <div class="explain-rows">
           <div class="explain-row">
             <div class="explain-left">
-              <span class="explain-key">수급 흐름</span>
-              <span class="explain-fact">${esc(etf.flowLabel || '매수·매도 균형')} (수급 지수 ${etf.flowScore > 0 ? '+' : ''}${etf.flowScore || 0})</span>
-            </div>
-            <span class="status-pill ${(etf.flowScore || 0) >= 20 ? 'green' : (etf.flowScore || 0) <= -20 ? 'red' : 'yellow'}">${(etf.flowScore || 0) >= 20 ? '매수 우위' : (etf.flowScore || 0) <= -20 ? '매도 우위' : '균형'}</span>
-          </div>
-          <div class="explain-row">
-            <div class="explain-left">
-              <span class="explain-key">가격 위치</span>
-              <span class="explain-fact num">고점 대비 ${etf.mddFromHigh}% (52주 ${pos52w}% 위치)</span>
-            </div>
-            <span class="status-pill ${priceStatus.l}">${priceStatus.t}</span>
-          </div>
-          <div class="explain-row">
-            <div class="explain-left">
-              <span class="explain-key">과매도</span>
-              <span class="explain-fact num">RSI ${etf.rsi14} (35↓ 과매도 · 70↑ 과열)</span>
-            </div>
-            <span class="status-pill ${rsiStatus.l}">${rsiStatus.t}</span>
-          </div>
-          <div class="explain-row">
-            <div class="explain-left">
-              <span class="explain-key">중기 추세</span>
-              <span class="explain-fact num">200일선 ${etf.ma200DiffPct >= 0 ? '위' : '아래'} (${etf.ma200DiffPct >= 0 ? '+' : ''}${etf.ma200DiffPct}%)</span>
+              <span class="explain-key">장기 추세</span>
+              <span class="explain-fact num">200일 평균(${fmtUsd(etf.ma200)}) 대비 ${etf.ma200DiffPct >= 0 ? '+' : ''}${etf.ma200DiffPct}% (${etf.ma200DiffPct >= 0 ? '상승 방향' : '하락 이탈'})</span>
             </div>
             <span class="status-pill ${trendStatus.l}">${trendStatus.t}</span>
           </div>
           <div class="explain-row">
             <div class="explain-left">
-              <span class="explain-key">환율 조건</span>
+              <span class="explain-key">고점 할인</span>
+              <span class="explain-fact num">1년 최고가 대비 ${etf.mddFromHigh}% (1년 중 ${pos52w}% 위치)</span>
+            </div>
+            <span class="status-pill ${priceStatus.l}">${priceStatus.t}</span>
+          </div>
+          <div class="explain-row">
+            <div class="explain-left">
+              <span class="explain-key">단기 과열</span>
+              <span class="explain-fact num">RSI ${etf.rsi14} (30↓ 많이 빠짐 · 70↑ 너무 오름)</span>
+            </div>
+            <span class="status-pill ${rsiStatus.l}">${rsiStatus.t}</span>
+          </div>
+          <div class="explain-row">
+            <div class="explain-left">
+              <span class="explain-key">${etf.volRatio ? '거래량·수익' : '오늘·1년'}</span>
+              <span class="explain-fact num">${etf.volRatio ? `평소 거래량 ${etf.volRatio}배 · ` : `오늘 ${fmtPct(etf.changePct)} · `}1년 ${etf.return1Y >= 0 ? '+' : ''}${etf.return1Y}%</span>
+            </div>
+            <span class="status-pill ${etf.return1Y >= 0 ? 'green' : 'yellow'}">${etf.return1Y >= 0 ? '1년 상승' : '1년 조정'}</span>
+          </div>
+          <div class="explain-row">
+            <div class="explain-left">
+              <span class="explain-key">환율 여건</span>
               <span class="explain-fact num">${fxRate.toLocaleString('ko-KR')}원 (1년 하위 ${fx.percentile1Y}%)</span>
             </div>
             <span class="status-pill ${fxStatus.l}">${fxStatus.t}</span>
           </div>
           <div class="explain-row">
             <div class="explain-left">
-              <span class="explain-key">최근 뉴스</span>
-              <span class="explain-fact">호재 ${pos}건 · 악재 ${neg}건</span>
+              <span class="explain-key">상품 구조</span>
+              <span class="explain-fact">${etf.category === '레버리지' ? '3배 레버리지 (하락 시 손실 3배 · 장기 비적합)' : etf.ticker === 'SGOV' || etf.ticker === 'SHY' ? '미국 단기국채 (원금 변동 최소 · 이자 수취)' : etf.assetType === 'stock' ? '미국 개별주식 (단일 기업 실적 리스크 존재)' : '분산 ETF (개별 기업 부도 위험 분산)'}</span>
             </div>
-            <span class="status-pill ${newsStatus.l}">${newsStatus.t}</span>
+            <span class="status-pill ${etf.category === '레버리지' ? 'red' : etf.assetType === 'stock' ? 'yellow' : 'green'}">${etf.category === '레버리지' ? '고위험' : etf.assetType === 'stock' ? '개별주' : '분산형'}</span>
           </div>
         </div>
       </div>
@@ -1168,10 +1284,11 @@
       }
       wrap.innerHTML = list
         .map((n, idx) => {
-          const sm = sentimentMeta(n.sentiment);
-          const src = String(n.source || '');
-          const isGlobalWire = /^(bloomberg|reuters|wsj|cnbc|financial times|ft)$/i.test(src.trim());
-          const d = getNewsDigest(n, etf.ticker);
+          const cleaned = cleanNewsItem(n, etf.ticker);
+          const sm = sentimentMeta(cleaned.sentiment);
+          const src = String(cleaned.source || '');
+          const isGlobalWire = /^(bloomberg|reuters|wsj|cnbc|marketwatch|financial times|ft)$/i.test(src.trim());
+          const d = cleaned.digest || getNewsDigest(cleaned, etf.ticker);
           return `
           <details class="news-item news-digest-item" ${idx === 0 ? 'open' : ''}>
             <summary class="news-summary-trigger">
@@ -1180,18 +1297,19 @@
                   <span class="status-pill ${sm.cls}"><i class="sdot ${sm.cls}"></i>${sm.label}</span>
                   ${isGlobalWire ? `<span class="bb-badge">${esc(src)}</span>` : ''}
                 </div>
-                <span class="news-meta">${esc(src)} · ${esc(n.publishedAt)}</span>
+                <span class="news-meta">${esc(src)} · ${esc(cleaned.publishedAt)}</span>
               </div>
               <div class="news-head-row">
-                <h4 class="news-title">${esc(n.title)}</h4>
+                <h4 class="news-title">${esc(cleaned.title)}</h4>
                 <span class="news-chev" aria-hidden="true">▾</span>
               </div>
-              <p class="news-impact">${esc(n.summary)}</p>
+              <p class="news-impact">${esc(cleaned.summary)}</p>
             </summary>
             <div class="digest-panel">
               <div class="digest-row"><strong>핵심</strong><span>${esc(d.what)}</span></div>
               <div class="digest-row"><strong>영향</strong><span>${esc(d.impact)}</span></div>
               <div class="digest-row"><strong>대응</strong><span>${esc(d.action)}</span></div>
+              ${buildNewsLinksHtml(cleaned)}
             </div>
           </details>
         `;
@@ -1240,7 +1358,7 @@
     });
   }
 
-  // ==================== 3-5. 앞으로의 전망 탭 (현재 거시·시세 데이터 기반 자동 예측 보드) ====================
+  // ==================== 3-5. 전망 탭 (추측 확률 배제 · 객관 6대 신호 체크보드 + 기준선) ====================
   function renderOutlookTab() {
     const root = $('#outlookRoot');
     if (!root || !state.data) return;
@@ -1252,211 +1370,198 @@
       return f && f.numValue != null ? Number(f.numValue) : fallback;
     };
 
-    const vix = Number(state.data.overview?.marketSentiment?.vix) || getIndNum('vix', 24);
-    const cpi = getIndNum('cpi', 3.2);
-    const gdp = getIndNum('gdp', 2.8);
-    const us10y = getIndNum('us10y', 4.4);
-    const oil = getIndNum('oil', 74);
+    const vix = Number(state.data.overview?.marketSentiment?.vix) || getIndNum('vix', 20);
+    const cpi = getIndNum('cpi', 3.8);
+    const gdp = getIndNum('gdp', 4.3);
+    const us10y = getIndNum('us10y', 4.8);
+    const oil = getIndNum('oil', 80);
 
-    // 1) 현재 지표 기반 3가지 시나리오 확률 동적 계산 (기본 시나리오 중심)
-    let bearProb = 18;
-    let bullProb = 24;
-    if (vix >= 25) bearProb += 6;
-    if (cpi >= 3.5) bearProb += 4;
-    if (oil >= 82) bearProb += 4;
-    if (gdp >= 2.5) bullProb += 3;
-    if (vix < 18 && cpi <= 2.8) bullProb += 10;
-    bearProb = Math.min(35, Math.max(15, bearProb));
-    bullProb = Math.min(35, Math.max(15, bullProb));
-    const pBase = Math.max(40, 100 - bearProb - bullProb);
-    const pBull = bullProb;
-    const pBear = Math.max(10, 100 - pBase - pBull);
+    // 72종 중 상승 추세(200일선 위) 종목 비율 계산
+    const allAssets = getAllAssets().filter((a) => a.ticker !== 'SGOV' && a.ticker !== 'SHY');
+    const aboveMaCnt = allAssets.filter((a) => (Number(a.ma200DiffPct) || 0) >= 0).length;
+    const aboveMaPct = allAssets.length ? Math.round((aboveMaCnt / allAssets.length) * 100) : 50;
 
-    const fxLow3m = Math.round((fx.usdKrw - 35) / 5) * 5;
-    const fxHigh3m = Math.round((fx.usdKrw + 45) / 5) * 5;
-
-    const scenarios = {
-      base: {
-        id: 'base',
-        title: '기본 · 변동성 소화 후 완만 반등',
-        short: '기본 시나리오',
-        prob: pBase,
-        light: 'green',
-        horizon: '향후 3~6개월',
-        condition: `미국 성장(GDP ${gdp}%)이 버티는 가운데 물가(${cpi}%)·관세 충격을 소화하며 박스권 등락 후 우상향 회복`,
-        targets: `환율 ${fxLow3m.toLocaleString('ko-KR')}~${fxHigh3m.toLocaleString('ko-KR')}원 · 미국 증시 단기 횡보 후 연말 +8~12% 회복`,
-        action: '우량 지수·배당성장 중심으로 3~5회 분할 매수 유지, 여유 달러는 SGOV로 대기',
-        good: ['SPLG', 'SCHD', 'DGRO', 'MSFT', 'GOOGL', 'XLV'],
-        bad: ['SOXL', 'TQQQ', 'SQQQ']
+    // 1) 누구나 5초 만에 이해하는 객관적 6대 시장 신호 체크보드
+    const checks = [
+      {
+        name: '원/달러 환율',
+        val: `${Math.round(fx.usdKrw).toLocaleString('ko-KR')}원 (하위 ${fx.percentile1Y}%)`,
+        rule: '기준: 1년 하위 40% 이하 유리',
+        light: fx.light,
+        verdict: fx.light === 'green' ? '환전 유리' : fx.light === 'yellow' ? '보통' : '환율 부담',
+        meaning: fx.light === 'green' ? '1년 중 싼 구간 → 달러로 바꿔두기 유리' : fx.light === 'yellow' ? '중간 구간 → 살 만큼만 분할 환전' : '1년 중 비싼 구간 → 환전 속도 조절'
       },
-      bull: {
-        id: 'bull',
-        title: '강세 · 관세 완화 및 금리 인하 재개',
-        short: '강세 시나리오',
-        prob: pBull,
-        light: 'green',
-        horizon: '향후 3~12개월',
-        condition: `물가가 2%대 후반으로 꺾이고 VIX가 18 이하로 진정되며 연준 금리 인하 기대가 재점화되는 흐름`,
-        targets: `환율 ${Math.max(1260, fxLow3m - 30).toLocaleString('ko-KR')}~${Math.round(fx.usdKrw).toLocaleString('ko-KR')}원 안정 · 나스닥·반도체·장기채 동반 강세`,
-        action: '성장주·AI 소프트웨어·중소형주·장기국채(TLT) 비중을 단계적으로 확대',
-        good: ['QQQM', 'NVDA', 'AVGO', 'IGV', 'IWM', 'TLT'],
-        bad: ['SQQQ', 'SHY']
+      {
+        name: '시장 공포도 (VIX)',
+        val: `${vix}`,
+        rule: '기준: 20 미만 안정 · 25 이상 위험',
+        light: vix < 20 ? 'green' : vix < 25 ? 'yellow' : 'red',
+        verdict: vix < 20 ? '안정' : vix < 25 ? '주의' : '위험',
+        meaning: vix < 20 ? '급락 공포 없음 → 일반 분할 매수 가능' : vix < 25 ? '출렁임 확대 → 우량주 위주 분할' : '패닉 장세 → 레버리지 금지, 방어 우선'
       },
-      bear: {
-        id: 'bear',
-        title: '약세 · 유가 급등 및 스태그플레이션',
-        short: '약세 시나리오',
-        prob: pBear,
-        light: 'red',
-        horizon: '향후 1~6개월',
-        condition: `중동 충돌로 유가 $90↑ 또는 관세발 물가 4%↑ 재점화로 연준 금리 동결·경기 둔화가 겹치는 최악의 시나리오`,
-        targets: `환율 ${Math.round(fx.usdKrw + 50).toLocaleString('ko-KR')}~1,460원 급등 · 기술주 -15~25% 조정, 안전자산·에너지 강세`,
-        action: '레버리지 즉시 축소 · 초단기채(SGOV)·금(GLD)·에너지(XLE)·필수소비재로 방어 우선',
-        good: ['SGOV', 'GLD', 'XLE', 'BRK-B', 'PG', 'LMT'],
-        bad: ['SOXL', 'TQQQ', 'TSLA', 'PLTR', 'RKLB']
+      {
+        name: '미국 10년물 금리',
+        val: `${us10y.toFixed(2)}%`,
+        rule: '기준: 4.5%↓ 우호 · 5.0%↑ 부담',
+        light: us10y <= 4.5 ? 'green' : us10y < 5.0 ? 'yellow' : 'red',
+        verdict: us10y <= 4.5 ? '우호' : us10y < 5.0 ? '경계' : '5% 돌파',
+        meaning: us10y >= 5.0 ? '대출·할인율 부담 → 성장주·장기채(TLT) 압박' : us10y > 4.5 ? '고금리 구간 → 배당·단기채 병행' : '금리 안정 → 성장주·장기채 유리'
+      },
+      {
+        name: '국제유가 (WTI)',
+        val: `$${oil.toFixed(1)}`,
+        rule: '기준: $80↓ 안정 · $85↑ 물가 자극',
+        light: oil <= 78 ? 'green' : oil < 85 ? 'yellow' : 'red',
+        verdict: oil <= 78 ? '안정' : oil < 85 ? '경계' : '$85 돌파',
+        meaning: oil >= 85 ? '물가 재상승 우려 → 에너지(XLE) 유리·기술주 부담' : '유가 안정 → 물가 압박 제한적'
+      },
+      {
+        name: '미국 물가 (CPI)',
+        val: `${cpi}%`,
+        rule: '기준: 연준 목표 2.0%',
+        light: cpi <= 2.6 ? 'green' : cpi <= 3.3 ? 'yellow' : 'red',
+        verdict: cpi <= 2.6 ? '안정' : cpi <= 3.3 ? '경계' : '목표 상회',
+        meaning: cpi > 3.3 ? '목표(2%)보다 높아 연준 금리 인하 어려움' : '물가 둔화 → 금리 인하 여건 개선'
+      },
+      {
+        name: '미국 70종 추세 건강도',
+        val: `${aboveMaPct}% 상승 추세`,
+        rule: '기준: 200일 평균선 위 60%↑ 강세장',
+        light: aboveMaPct >= 60 ? 'green' : aboveMaPct >= 40 ? 'yellow' : 'red',
+        verdict: aboveMaPct >= 60 ? '강세장' : aboveMaPct >= 40 ? '혼조' : '약세장',
+        meaning: aboveMaPct >= 60 ? '대부분 종목이 장기 상승 추세 유지' : aboveMaPct >= 40 ? '종목별 차별화 장세 → 선별 매수' : '하락 추세 종목 다수 → 현금 비중 확대'
       }
-    };
+    ];
 
-    const activeSc = scenarios[state.outlookScenario] || scenarios.base;
+    const greenCnt = checks.filter((c) => c.light === 'green').length;
+    const redCnt = checks.filter((c) => c.light === 'red').length;
+    const overallLight = redCnt >= 3 ? 'red' : greenCnt >= 4 ? 'green' : 'yellow';
+    const overallVerdict =
+      redCnt >= 3
+        ? `경고 ${redCnt}개 · 방어 우선 구간 (배당·에너지·SGOV 병행, 장기채·레버리지 보류)`
+        : greenCnt >= 4
+          ? `안정 ${greenCnt}개 · 정상 매수 구간 (대표지수·성장주 정기 분할)`
+          : `안정 ${greenCnt} · 주의/경고 ${6 - greenCnt} · 선별 분할 구간 (우량지수·배당 중심)`;
 
-    // 2) 4대 핵심 변수 3개월 방향 예측
+    // 2) 4대 핵심 변수 숫자 기준선 (추측 예측 대신 명확한 숫자 기준)
     const metrics4 = [
       {
-        title: '원/달러 환율 전망',
-        tag: fx.percentile1Y <= 45 ? '하단 안정 · 분할 환전 유리' : '박스권 등락 · 분할 대응',
-        light: fx.percentile1Y <= 45 ? 'green' : 'yellow',
-        band: `${fxLow3m.toLocaleString('ko-KR')} ~ ${fxHigh3m.toLocaleString('ko-KR')}원`,
-        desc: `현재 ${fx.usdKrw.toLocaleString('ko-KR')}원(1년 하위 ${fx.percentile1Y}%). 한미 금리차와 글로벌 달러 흐름상 급락보다 점진적 박스권 안정 가능성이 높아요.`
+        title: '원/달러 환율 기준선',
+        tag: `현재 ${Math.round(fx.usdKrw).toLocaleString('ko-KR')}원`,
+        light: fx.light,
+        band: '1,350원↓ 유리 · 1,400원↑ 부담',
+        desc: `현재 1년 하위 ${fx.percentile1Y}%. 1,350원 아래면 미리 분할 환전해 SGOV에 넣어두기 유리. 1,400원 넘으면 필요분만 환전.`
       },
       {
-        title: '미국 증시 (S&P500 · 나스닥)',
-        tag: vix >= 25 ? '단기 흔들림 → 중기 회복' : '완만한 우상향 지속',
-        light: vix >= 25 ? 'yellow' : 'green',
-        band: vix >= 25 ? '단기 ±7% · 중기 우상향' : '6~12개월 +8~14%',
-        desc: `현재 VIX ${vix}로 단기 변동성은 크지만 미국 GDP(${gdp}%)·빅테크 이익 체력이 탄탄해 3~6개월 시계에서는 조정 시 분할 매수가 유리합니다.`
+        title: '미국 10년물 금리 기준선',
+        tag: `현재 ${us10y.toFixed(2)}%`,
+        light: us10y >= 5.0 ? 'red' : us10y >= 4.5 ? 'yellow' : 'green',
+        band: '4.5%↓ 우호 · 5.0%↑ 부담',
+        desc: '10년물 금리는 주식·채권의 중력. 5% 이상에서는 장기채(TLT)·고PER 기술주 압박, 4.5% 아래로 내려오면 성장주·장기채 유리.'
       },
       {
-        title: '미국 금리 · 국채 전망',
-        tag: us10y >= 4.5 ? '고금리 피크 근접' : '완만 하향 안정',
-        light: us10y >= 4.5 ? 'yellow' : 'green',
-        band: `10년물 ${Math.max(3.6, +(us10y - 0.55).toFixed(1))}% ~ ${+(us10y + 0.35).toFixed(1)}%`,
-        desc: `현재 10년물 ${us10y}%. 단기는 초단기채(SGOV) 이자 수취가 가장 안전하며, 물가 둔화 확인 시 중기(IEF)→장기(TLT) 순으로 채권 반등이 기대됩니다.`
+        title: '국제유가(WTI) 기준선',
+        tag: `현재 $${oil.toFixed(1)}`,
+        light: oil >= 85 ? 'red' : oil >= 78 ? 'yellow' : 'green',
+        band: '$80↓ 안정 · $85↑ 물가 자극',
+        desc: '유가가 $85를 넘으면 운송·제조 원가가 올라 미국 물가(CPI)를 다시 자극함. 에너지(XLE·XOM)가 직접 방어 수단.'
       },
       {
-        title: '국제유가 · 물가 경로',
-        tag: oil <= 76 ? '유가 안정 · 물가 완충' : '유가 경계 · 물가 자극',
-        light: oil <= 76 ? 'green' : oil <= 83 ? 'yellow' : 'red',
-        band: `WTI $${Math.max(60, Math.round(oil - 8))} ~ $${Math.round(oil + 12)}`,
-        desc: `현재 WTI $${oil} · 물가 ${cpi}%. 유가가 $80 아래를 지키면 인플레 공포가 서서히 식고, $85를 넘기면 에너지(XLE·CVX) 헤지가 필수입니다.`
+        title: '공포지수(VIX) 기준선',
+        tag: `현재 ${vix}`,
+        light: vix < 20 ? 'green' : vix < 25 ? 'yellow' : 'red',
+        band: '20↓ 안정 · 25↑ 레버리지 금지',
+        desc: 'VIX는 향후 30일 증시 출렁임 예상치. 20 미만은 평소 장세, 25 이상은 하루 ±3% 급등락 구간으로 레버리지 손실 급증.'
       }
     ];
 
-    // 3) 섹터별 3~6개월 기상도 (8개 핵심 섹터)
+    // 3) 섹터별 현재 판단 (실시간 VIX·10년물·유가 연동)
     const sectorWeather = [
-      { name: '배당성장 · 가치 · 헬스케어', light: 'green', short: '단기 맑음', mid: '중기 맑음', reason: '고변동·과매도 구간에서 실적 방어력과 배당 매력이 가장 먼저 부각됩니다.', tickers: ['SCHD', 'DGRO', 'XLV', 'PEP', 'JNJ'] },
-      { name: 'AI 소프트웨어 · 빅테크', light: 'green', short: '단기 보통', mid: '중기 맑음', reason: '하드웨어 투자 다음 단계인 기업용 AI 구독·클라우드 수익화가 본격화됩니다.', tickers: ['MSFT', 'GOOGL', 'IGV', 'CRM', 'QQQM'] },
-      { name: 'AI 반도체 · 파운드리 · 장비', light: 'yellow', short: '단기 변동성', mid: '중기 맑음', reason: '수출 규제·관세 노이즈로 흔들리나 AI 서버 수요 자체는 견조해 눌림목 분할이 유리합니다.', tickers: ['NVDA', 'TSM', 'AVGO', 'ASML', 'SOXX'] },
-      { name: '미국 국채 · 달러 파킹', light: 'green', short: '단기 맑음', mid: '중기 보통', reason: 'SGOV·BND로 연 4%대 이자를 받으며 대기하고, 금리 하락 신호 시 IEF·TLT를 넓히세요.', tickers: ['SGOV', 'BND', 'IEF', 'TLT'] },
-      { name: '에너지 · 금 · 은 (인플레 헤지)', light: 'green', short: '단기 맑음', mid: '중기 보통', reason: '중동 지정학 변수와 관세 물가 위험을 동시에 막아주는 필수 보험 자산입니다.', tickers: ['GLD', 'SLV', 'XLE', 'XOM', 'CVX'] },
-      { name: '금융 · 결제 · 소비재', light: 'yellow', short: '단기 숨고르기', mid: '중기 맑음', reason: '미국 내수 경기와 규제 완화 수혜가 뚜렷하나 최근 단기 상승 후 분할 접근이 좋습니다.', tickers: ['BRK-B', 'XLF', 'JPM', 'V', 'WMT'] },
-      { name: '방산 · 우주항공', light: 'yellow', short: '단기 혼조', mid: '중기 맑음', reason: '글로벌 국방비 증액 수혜(LMT)는 탄탄하나 고변동 테마주(RKLB)는 소액 조정 대기 권장.', tickers: ['LMT', 'RKLB', 'BOTZ'] },
-      { name: '레버리지 (2배 · 3배)', light: 'red', short: '단기 주의', mid: '조건부 반등', reason: 'VIX 25 이상에서는 음의 복리 손실이 커집니다. VIX 20 이하 안착 후 QLD(2배)부터 검토하세요.', tickers: ['QLD', 'TQQQ', 'SOXL'] }
+      { name: '배당성장 · 가치 · 헬스케어', light: 'green', short: '방어 유리', mid: '꾸준한 적립', reason: `10년물 ${us10y.toFixed(2)}% 고금리에서도 현금흐름·배당이 버팀목.`, tickers: ['SCHD', 'DGRO', 'XLV', 'PEP', 'JNJ'] },
+      { name: '에너지 · 금 (물가 방어)', light: oil >= 82 ? 'green' : 'yellow', short: oil >= 82 ? '현재 강세' : '보험용', mid: '물가 헤지', reason: `WTI $${oil.toFixed(1)} · 유가·전쟁·물가 상승 시 반대로 오르는 보험 자산.`, tickers: ['XLE', 'XOM', 'CVX', 'GLD', 'SLV'] },
+      { name: 'AI 소프트웨어 · 빅테크', light: us10y >= 5.0 ? 'yellow' : 'green', short: us10y >= 5.0 ? '금리 부담' : '우호', mid: '핵심 성장', reason: '미국 실적 성장의 중심. 10년물 5% 구간에서는 급등 추격 금지, 조정 분할.', tickers: ['MSFT', 'GOOGL', 'IGV', 'CRM', 'QQQM'] },
+      { name: 'AI 반도체 · 장비', light: 'yellow', short: '변동성 큼', mid: '조정 분할', reason: '수요는 탄탄하나 관세·경쟁 뉴스에 출렁임 큼. 200일선 위 눌림목만 분할.', tickers: ['NVDA', 'TSM', 'AVGO', 'ASML', 'SOXX'] },
+      { name: '미국 국채 · 달러 파킹', light: us10y >= 5.0 ? 'yellow' : 'green', short: 'SGOV 유리', mid: us10y >= 5.0 ? 'TLT 보류' : '채권 진입', reason: `SGOV는 원금 안전 + 연 4%대 이자. 10년물(${us10y.toFixed(2)}%)이 꺾이기 전 TLT 추격 금지.`, tickers: ['SGOV', 'SHY', 'IEF', 'TLT'] },
+      { name: '레버리지 (2배 · 3배)', light: 'red', short: '장기 비적합', mid: '조건부 단기', reason: '하락 시 손실 3배 + 횡보장 음의 복리. VIX 18↓ + 200일선 위 아니면 진입 금지.', tickers: ['QLD', 'TQQQ', 'SOXL'] }
     ];
 
-    // 4) 데이터 기반 '앞으로 반등 기대 TOP 6' 자동 스캐너 (72종 중 레버리지 제외, 눌림+과매도+매력도 종합)
+    // 4) 건강한 눌림목 TOP 6 (반드시 200일선 위 상승추세 유지 종목만! 하락 칼날·레버리지 제외)
     const reboundTop6 = getAllAssets()
-      .filter((a) => a.category !== '레버리지' && a.ticker !== 'SGOV' && a.ticker !== 'SHY' && a.mddFromHigh <= -6)
-      .map((a) => {
-        const reboundScore = Math.round(
-          (a.score || 60) * 0.5 +
-            Math.min(35, Math.abs(a.mddFromHigh || 0)) * 0.9 +
-            Math.max(0, 60 - (a.rsi14 || 50)) * 0.8
-        );
-        return { ...a, reboundScore };
-      })
-      .sort((a, b) => b.reboundScore - a.reboundScore)
+      .filter(
+        (a) =>
+          a.category !== '레버리지' &&
+          !['SGOV', 'SHY', 'SOXL', 'TQQQ', 'NRGU', 'SQQQ'].includes(a.ticker) &&
+          (Number(a.ma200DiffPct) || 0) >= -2 &&
+          a.mddFromHigh <= -4 &&
+          a.mddFromHigh >= -25
+      )
+      .sort((a, b) => (b.score || 0) - (a.score || 0))
       .slice(0, 6);
 
-    // 5) 앞으로 시장을 바꿀 핵심 분기점 4가지 (If-Then 대응)
+    // 5) 핵심 이벤트 조건별 대응표 (If-Then)
     const catalysts = [
       {
-        title: '1. 미국 소비자물가(CPI · PCE) 발표',
-        good: '예상치 하회 (3% 아래로 둔화) → 금리 인하 기대 재점화 · QQQM, TLT, IWM 반등 탄력',
-        bad: '예상치 상회 (물가 재반등) → 국채금리 급등 · 기술주 조정 시 SGOV, XLE, GLD 방어'
+        title: '1. 미국 소비자물가 (CPI · PCE)',
+        good: '예상 하회 (물가 둔화) → 10년물 하락 · QQQM, TLT, IWM 유리',
+        bad: '예상 상회 (물가 반등) → 10년물 상승 · SGOV, XLE, GLD 방어'
       },
       {
-        title: '2. 연준 FOMC 금리 결정 · 점도표',
-        good: '비둘기파(인하 경로 유지) → 달러 안정·성장주와 중소형주(IWM) 동반 랠리',
-        bad: '매파적 동결·긴축 경고 → VIX 재상승 · 배당성장(SCHD·DGRO)·현금 비중 유지'
+        title: '2. 연준 FOMC 금리 결정',
+        good: '금리 인하·완화 신호 → 달러 안정 · 성장주·중소형주 유리',
+        bad: '금리 동결·긴축 경고 → VIX 상승 · SCHD·SGOV 비중 유지'
       },
       {
-        title: '3. 빅테크 · AI 반도체 분기 실적 가이던스',
-        good: 'AI 설비투자·클라우드 매출 상향 → NVDA, MSFT, TSM, IGV 중심 주도주 복귀',
-        bad: 'AI 투자 회수 지연 우려 → 고PER 종목 변동성 확대 · 저평가 우량주(GOOGL·ASML) 분할'
+        title: '3. 빅테크 · AI 분기 실적',
+        good: 'AI 매출·투자 상향 → NVDA, MSFT, TSM, IGV 강세',
+        bad: '성장 둔화·마진 압박 → 고PER 조정 · 200일선 지지 종목만 분할'
       },
       {
-        title: '4. 미국 관세 협상 · 중동 지정학 분기점',
-        good: '관세 유예·지정학 완화 → 글로벌 공급망 안도 · VT, SOXX, 반도체 강세',
-        bad: '전면 관세·유가 $85 돌파 → 인플레 재자극 · XOM, CVX, GLD, LMT 헤지 자산 수혜'
+        title: '4. 관세 · 중동 유가 변수',
+        good: '관세 유예 · 유가 $80↓ → 물가 안도 · VT, SOXX 강세',
+        bad: '전면 관세 · 유가 $90↑ → 물가 자극 · XOM, CVX, GLD 방어'
       }
     ];
 
     root.innerHTML = `
-      <!-- 1. 향후 3~12개월 시장 시나리오 확률 보드 -->
+      <!-- 1. 객관적 6대 시장 신호 체크보드 (추측 확률 배제) -->
       <div class="surface">
         <div class="hero-eyebrow">
-          <span class="eyebrow-text">데이터 기반 향후 전망 (3~12개월)</span>
-          <span class="source-tag">VIX ${vix} · 물가 ${cpi}% · 성장 ${gdp}% 반영</span>
+          <span class="eyebrow-text">객관적 시장 진단 (실시간 6대 기준)</span>
+          <span class="source-tag">추측 배제 · 숫자 기준선 판정</span>
         </div>
-        <h2 class="section-title" style="margin-bottom:4px;">앞으로 시장 시나리오별 확률 &amp; 대응</h2>
-        <p class="section-sub">현재 거시 지표와 변동성을 바탕으로 산출한 참고 시나리오입니다. 시나리오를 눌러 대응 전략을 확인하세요.</p>
-
-        <div class="prob-stack-bar" aria-label="시나리오 확률 분포">
-          <div class="prob-seg base" style="width:${pBase}%" title="기본 ${pBase}%"></div>
-          <div class="prob-seg bull" style="width:${pBull}%" title="강세 ${pBull}%"></div>
-          <div class="prob-seg bear" style="width:${pBear}%" title="약세 ${pBear}%"></div>
+        <h2 class="section-title" style="margin-bottom:6px;">지금 시장, 사도 되는 환경인가?</h2>
+        <div class="verdict-banner ${overallLight}" style="margin:8px 0 14px;">
+          <div>
+            <div class="verdict-banner-title">${esc(overallVerdict)}</div>
+            <div class="verdict-banner-sub">6개 객관 지표 중 안정 ${greenCnt}개 · 주의/경고 ${6 - greenCnt}개 (실시간 자동 판정)</div>
+          </div>
         </div>
 
-        <div class="scenario-tabs" id="outlookScenarioTabs">
-          ${Object.values(scenarios)
+        <div class="obj-check-grid">
+          ${checks
             .map(
-              (sc) => `
-            <button class="scenario-btn ${sc.id === activeSc.id ? 'active' : ''}" type="button" data-sc="${sc.id}">
-              <span>${esc(sc.short)}</span>
-              <strong>${sc.prob}%</strong>
-            </button>
+              (c) => `
+            <div class="obj-check-card">
+              <div class="oc-top">
+                <strong>${esc(c.name)}</strong>
+                <span class="status-pill ${c.light}"><i class="sdot ${c.light}"></i>${esc(c.verdict)}</span>
+              </div>
+              <div class="oc-val num">${esc(c.val)}</div>
+              <div class="oc-rule">${esc(c.rule)}</div>
+              <div class="oc-meaning">${esc(c.meaning)}</div>
+            </div>
           `
             )
             .join('')}
         </div>
-
-        <div class="scenario-detail-box">
-          <div style="display:flex; align-items:center; justify-content:space-between; gap:8px; flex-wrap:wrap;">
-            <strong style="font-size:0.96rem;">${esc(activeSc.title)}</strong>
-            <span class="status-pill ${activeSc.light}"><i class="sdot ${activeSc.light}"></i>확률 ${activeSc.prob}% · ${esc(activeSc.horizon)}</span>
-          </div>
-          <div class="digest-row"><strong>전개</strong><span>${esc(activeSc.condition)}</span></div>
-          <div class="digest-row"><strong>예상</strong><span>${esc(activeSc.targets)}</span></div>
-          <div class="digest-row"><strong>전략</strong><span>${esc(activeSc.action)}</span></div>
-          <div class="geo-etfs" style="margin-top:2px;">
-            <div class="geo-etf-group">
-              <small>유리</small>
-              ${activeSc.good.map((t) => `<button class="etf-chip" type="button" data-ol-ticker="${t}">${t}</button>`).join('')}
-            </div>
-            <div class="geo-etf-group">
-              <small>주의</small>
-              ${activeSc.bad.map((t) => `<button class="etf-chip red-chip" type="button" data-ol-ticker="${t}">${t}</button>`).join('')}
-            </div>
-          </div>
-        </div>
       </div>
 
-      <!-- 2. 4대 핵심 변수 향후 3개월 예측 -->
+      <!-- 2. 4대 핵심 변수 숫자 기준선 -->
       <div class="surface">
         <div class="list-header" style="margin-bottom:12px;">
           <div>
-            <h2 class="section-title">4대 핵심 변수 향후 3개월 예측</h2>
-            <p class="section-sub">환율·미국증시·국채금리·국제유가의 예상 범위와 핵심 포인트</p>
+            <h2 class="section-title">4대 핵심 변수 판단 기준선</h2>
+            <p class="section-sub">이 숫자를 넘거나 내려오면 시장 방향이 바뀜 (누구나 5초 이해)</p>
           </div>
         </div>
         <div class="outlook-grid-4">
@@ -1477,12 +1582,12 @@
         </div>
       </div>
 
-      <!-- 3. 섹터별 3~6개월 전망 기상도 -->
+      <!-- 3. 섹터별 현재 판단 -->
       <div class="surface">
         <div class="list-header" style="margin-bottom:12px;">
           <div>
-            <h2 class="section-title">섹터별 향후 3~6개월 전망</h2>
-            <p class="section-sub">종목 칩을 누르면 매력 가격구간과 6가지 근거를 바로 확인할 수 있어요</p>
+            <h2 class="section-title">섹터별 현재 유리 / 주의</h2>
+            <p class="section-sub">종목 클릭 시 200일선 추세·가격구간·한글 기사 표시</p>
           </div>
         </div>
         <div class="sector-weather-grid">
@@ -1492,12 +1597,7 @@
             <div class="sector-card">
               <div class="sc-top">
                 <strong style="font-size:0.88rem;">${esc(s.name)}</strong>
-                <span class="status-pill ${s.light}"><i class="sdot ${s.light}"></i>${esc(s.mid)}</span>
-              </div>
-              <div class="sc-terms">
-                <span>${esc(s.short)}</span>
-                <span>→</span>
-                <strong>${esc(s.mid)}</strong>
+                <span class="status-pill ${s.light}"><i class="sdot ${s.light}"></i>${esc(s.short)}</span>
               </div>
               <p class="sc-reason">${esc(s.reason)}</p>
               <div style="display:flex; gap:5px; flex-wrap:wrap; margin-top:2px;">
@@ -1510,12 +1610,12 @@
         </div>
       </div>
 
-      <!-- 4. 데이터 기반 앞으로 반등 기대 TOP 6 (72종 실시간 자동 선별) -->
+      <!-- 4. 건강한 눌림목 TOP 6 (상승추세 유지 + 적정 조정만 선별, 하락 칼날 제외) -->
       <div class="surface">
         <div class="list-header" style="margin-bottom:12px;">
           <div>
-            <h2 class="section-title">조정 후 반등 기대 TOP 6 (72종 자동 선별)</h2>
-            <p class="section-sub">고점 대비 낙폭·RSI 과매도·매력도 점수가 우수한 우량 ETF·미국주식 (레버리지 제외)</p>
+            <h2 class="section-title">건강한 눌림목 TOP 6 (하락 추세 제외)</h2>
+            <p class="section-sub">200일선 위 상승 추세를 지키면서 고점 대비 4~25% 눌린 종목만 자동 선별 (레버리지 제외)</p>
           </div>
         </div>
         <div class="rebound-grid">
@@ -1532,7 +1632,7 @@
                 <span class="status-pill ${a.light}"><i class="sdot ${a.light}"></i>${a.score}점</span>
               </div>
               <div style="font-size:0.86rem; font-weight:700;">${esc(a.krName)}</div>
-              <div class="news-meta num">고점 대비 <strong style="color:var(--blue);">${a.mddFromHigh}%</strong> · RSI ${a.rsi14} · 현재 ${fmtUsd(a.price)}</div>
+              <div class="news-meta num">고점비 <strong style="color:var(--blue);">${a.mddFromHigh}%</strong> · 200일선 ${a.ma200DiffPct >= 0 ? '+' : ''}${a.ma200DiffPct}% · ${fmtUsd(a.price)}</div>
             </button>
           `
             )
@@ -1540,12 +1640,12 @@
         </div>
       </div>
 
-      <!-- 5. 앞으로 시장을 바꿀 핵심 분기점 (If-Then 대응표) -->
+      <!-- 5. 핵심 이벤트 조건별 대응표 (If-Then) -->
       <div class="surface">
         <div class="list-header" style="margin-bottom:12px;">
           <div>
-            <h2 class="section-title">앞으로 시장을 바꿀 4대 분기점</h2>
-            <p class="section-sub">결과가 어떻게 나오느냐에 따라 미리 정해두는 조건별 대응 전략</p>
+            <h2 class="section-title">핵심 이벤트 조건별 대응표</h2>
+            <p class="section-sub">발표 결과에 따라 미리 정해두는 객관 대응 기준</p>
           </div>
         </div>
         <div class="ifthen-list">
@@ -1555,8 +1655,8 @@
             <div class="ifthen-card">
               <strong style="font-size:0.88rem;">${esc(c.title)}</strong>
               <div class="ifthen-branch">
-                <div class="it-box"><strong style="color:var(--green-dot);">● 우호적 결과 시</strong>${esc(c.good)}</div>
-                <div class="it-box"><strong style="color:var(--red-dot);">● 부정적 결과 시</strong>${esc(c.bad)}</div>
+                <div class="it-box"><strong style="color:var(--green-dot);">● 우호적 결과</strong>${esc(c.good)}</div>
+                <div class="it-box"><strong style="color:var(--red-dot);">● 부정적 결과</strong>${esc(c.bad)}</div>
               </div>
             </div>
           `
@@ -1628,7 +1728,7 @@
           <div class="list-header" style="margin-bottom:12px;">
             <div>
               <h2 class="section-title">구간별 분할 환전 기준</h2>
-              <p class="section-sub">환율 구간에 따라 나눠 바꾸면 평균 단가가 안정돼요</p>
+              <p class="section-sub">현재 환율 구간에 따른 1회 환전 비중</p>
             </div>
           </div>
           <div class="plan-list">
@@ -1721,6 +1821,19 @@
     });
   }
 
+  const MACRO_PLAIN_MEANING = {
+    gdp: '미국 경제가 얼마나 성장하는지 (2%↑ 탄탄)',
+    cpi: '미국 생활물가 상승률 (목표 2%↑면 금리 부담)',
+    fed: '미국 중앙은행 기준금리 (전 세계 이자의 기준)',
+    unemp: '일자리 구하는 실업자 비율 (4%대 고용 안정)',
+    spread: '10년 금리 − 2년 금리 (마이너스면 침체 경고)',
+    vix: '미국 증시 공포·출렁임 (20↑ 주의 · 25↑ 공포)',
+    oil: '국제 원유 가격 ($85↑이면 물가·금리 자극)',
+    us10y: '글로벌 대출·주식 기준금리 (5%↑ 주식·채권 압박)',
+    us2y: '연준 금리 방향을 가장 먼저 반영하는 단기금리',
+    hy: '신용 낮은 기업 추가 이자 (4%↓ 정상 · 5%↑ 위험)'
+  };
+
   // ==================== 5. 거시경제 (클릭 시 같은 탭에서 상세 그래프 · 뒤로가기 시 바로 복귀!) ====================
   function renderMacroTab() {
     const { indicators, treasuryGuide, globalStory, geopolitics, globalSummary, globalNews, calendar } = state.data.macro;
@@ -1735,8 +1848,9 @@
         </div>
         <div class="macro-tile-val num">${esc(ind.value)}</div>
         <div style="font-size:0.73rem; color:var(--ink-3);">${esc(ind.tag)} · 직전 ${esc(ind.prev)}</div>
+        ${MACRO_PLAIN_MEANING[ind.id] ? `<div class="macro-plain-def">${esc(MACRO_PLAIN_MEANING[ind.id])}</div>` : ''}
         <div class="macro-tile-desc">${esc(ind.impact)}</div>
-        <div class="macro-open-hint">그래프 분석 →</div>
+        <div class="macro-open-hint">그래프 · 기준표 →</div>
       </a>
     `
       )
@@ -1867,7 +1981,8 @@
   }
 
   function renderGlobalNews(allNews) {
-    const list = state.macroNewsFilter === 'all' ? allNews : allNews.filter((n) => n.sentiment === state.macroNewsFilter);
+    const cleanedAll = (allNews || []).filter(isStrictlyEconNewsItem).map((n) => cleanNewsItem(n));
+    const list = state.macroNewsFilter === 'all' ? cleanedAll : cleanedAll.filter((n) => n.sentiment === state.macroNewsFilter);
     const wrap = $('#globalNewsList');
     if (!list.length) {
       wrap.innerHTML = `<div style="padding:20px 0; text-align:center; color:var(--ink-3); font-size:0.86rem;">해당 분류의 뉴스가 없습니다.</div>`;
@@ -1878,8 +1993,8 @@
       .map((n, idx) => {
         const sm = sentimentMeta(n.sentiment);
         const src = String(n.source || '');
-        const isGlobalWire = /^(bloomberg|reuters|wsj|cnbc|financial times|ft)$/i.test(src.trim());
-        const d = getNewsDigest(n);
+        const isGlobalWire = /^(bloomberg|reuters|wsj|cnbc|marketwatch|financial times|ft)$/i.test(src.trim());
+        const d = n.digest || getNewsDigest(n);
         const chips = (n.affectedEtfs || []).map((t) => `<button class="etf-chip" type="button" data-open="${t}">${t}</button>`).join(' ');
         return `
         <details class="news-item news-digest-item" ${idx === 0 ? 'open' : ''}>
@@ -1903,6 +2018,7 @@
             <div class="digest-row"><strong>영향</strong><span>${esc(d.impact)}</span></div>
             <div class="digest-row"><strong>대응</strong><span>${esc(d.action)}</span></div>
             ${chips ? `<div class="digest-etfs"><span class="news-meta">관련 ETF</span> ${chips}</div>` : ''}
+            ${buildNewsLinksHtml(n)}
           </div>
         </details>
       `;
@@ -2288,17 +2404,18 @@
         '레버리지': Math.round(((stats.catTotals['레버리지'] || 0) / totalV) * 100)
       };
 
+      const liveVix = Number(state.data.overview?.marketSentiment?.vix) || 20;
       const diagLines = [];
       if (pcts['레버리지'] >= 15) {
-        diagLines.push({ light: 'red', label: '레버리지 경고', text: `3배 레버리지 비중이 ${pcts['레버리지']}%입니다. VIX 28 고변동 구간에서는 10% 이하로 제한하는 것이 안전해요.` });
+        diagLines.push({ light: 'red', label: '레버리지 경고', text: `레버리지 비중 ${pcts['레버리지']}%. 현재 VIX ${liveVix} — 10% 이하로 축소 권고.` });
       }
       if (pcts['기술·반도체'] >= 50) {
-        diagLines.push({ light: 'red', label: '비중 경고', text: `기술·반도체 비중이 ${pcts['기술·반도체']}%로 높아요. VIX 28 장세에서는 SCHD·SGOV 분산이 안전합니다.` });
+        diagLines.push({ light: 'red', label: '비중 경고', text: `기술·반도체 편중 ${pcts['기술·반도체']}%. SCHD·SGOV 분산 필요.` });
       } else if (pcts['대표지수'] + pcts['배당·인컴'] >= 50) {
-        diagLines.push({ light: 'green', label: '균형 양호', text: `대표지수·배당 비중이 ${pcts['대표지수'] + pcts['배당·인컴']}%로 변동성 방어가 잘 잡혀 있어요.` });
+        diagLines.push({ light: 'green', label: '균형 양호', text: `대표지수·배당 비중 ${pcts['대표지수'] + pcts['배당·인컴']}%. 방어 균형 확보.` });
       }
       if (pcts['채권·금'] === 0 && stats.holdings.length > 0) {
-        diagLines.push({ light: 'yellow', label: '현금 방어', text: '채권·파킹(SGOV·TLT) 비중이 0%예요. 여유 달러를 SGOV에 두면 연 4%대 이자를 받으며 대기할 수 있어요.' });
+        diagLines.push({ light: 'yellow', label: '현금 방어', text: '채권·파킹 비중 0%. 대기자금 SGOV(연 4%대) 분산 검토.' });
       }
       if (stats.avgFxRate > 0) {
         const fxGood = curFx >= stats.avgFxRate;
@@ -2915,6 +3032,7 @@
       } catch {}
     }
 
+    recomputeDerivedState();
     renderOverview();
     renderEtfList();
     renderOutlookTab();
@@ -3033,17 +3151,17 @@
     fx.light = fx.percentile1Y <= 40 ? 'green' : fx.percentile1Y <= 70 ? 'yellow' : 'red';
     fx.recommendation =
       fx.light === 'green'
-        ? '1년 평균보다 낮아 분할 환전에 유리해요'
+        ? `1년 하위 ${fx.percentile1Y}% · 저평가 구간, 분할 환전 유리`
         : fx.light === 'yellow'
-          ? '1년 중간 구간 · 정기 분할 환전이 적합해요'
-          : '1년 상단권 · 환율 부담이 커 소액 분할 권장';
+          ? `1년 하위 ${fx.percentile1Y}% · 중립 구간, 필요분 분할 환전`
+          : `1년 하위 ${fx.percentile1Y}% · 고점권, 추격 환전 보류`;
     if (Array.isArray(fx.history) && fx.history.length) {
       fx.history[fx.history.length - 1] = { date: todayStr(), value: liveFx };
     }
     state.data.overview.fxSignal.light = fx.light;
     state.data.overview.fxSignal.score = 100 - fx.percentile1Y;
     state.data.overview.fxSignal.label = fx.light === 'green' ? '환전 유리' : fx.light === 'yellow' ? '분할 환전' : '환율 부담';
-    state.data.overview.fxSignal.summary = `1년 중 ${fx.percentile1Y <= 40 ? '싼 편' : fx.percentile1Y <= 70 ? '보통' : '비싼 편'} (하위 ${fx.percentile1Y}%)`;
+    state.data.overview.fxSignal.summary = `1년 하위 ${fx.percentile1Y}% (${fx.percentile1Y <= 40 ? '저평가' : fx.percentile1Y <= 70 ? '중립' : '고점권'})`;
     return true;
   }
 
@@ -3149,6 +3267,7 @@
   }
 
   function renderAllTabs() {
+    recomputeDerivedState();
     renderOverview();
     renderEtfList();
     renderOutlookTab();
@@ -3165,15 +3284,73 @@
     return String(window.GEMINI_LIVE_CONFIG?.workerUrl || '').trim().replace(/\/+$/, '');
   }
 
-  async function fetchWorkerQuotes(symbols = null, timeoutMs = 5500) {
+  const MACRO_WORKER_SYMBOLS = ['KRW=X', 'DX-Y.NYB', '^VIX', 'CL=F', '^TNX', '^IRX', '^FVX', 'GC=F', '^GSPC', '^IXIC'];
+
+  async function fetchWorkerQuotes(symbols = null, timeoutMs = 5500, fullMode = false) {
     const base = getWorkerUrl();
     if (!base) return null;
-    const url =
-      Array.isArray(symbols) && symbols.length
-        ? `${base}/?symbols=${encodeURIComponent(symbols.join(','))}`
-        : `${base}/?fx=1`;
+    const symList = Array.isArray(symbols) && symbols.length ? symbols : MACRO_WORKER_SYMBOLS;
+    const url = `${base}/?symbols=${encodeURIComponent(symList.join(','))}${fullMode ? '&full=1' : ''}`;
     const json = await fetchJsonWithTimeout(url, timeoutMs);
     return json && json.ok && json.quotes ? json : null;
+  }
+
+  async function fetchWorkerMacroFred(timeoutMs = 5500) {
+    const base = getWorkerUrl();
+    if (!base) return null;
+    const json = await fetchJsonWithTimeout(`${base}/?macro=1`, timeoutMs);
+    return json && json.ok && json.fred ? json : null;
+  }
+
+  function upsertIndHistory(ind, dateLabel, val) {
+    if (!ind || !Number.isFinite(val)) return;
+    if (!Array.isArray(ind.history)) ind.history = [];
+    if (!ind.history.length) {
+      ind.history.push({ date: dateLabel, value: val });
+      return;
+    }
+    const last = ind.history[ind.history.length - 1];
+    if (last && last.date === dateLabel) last.value = val;
+    else ind.history.push({ date: dateLabel, value: val });
+    if (ind.history.length > 24) ind.history = ind.history.slice(-24);
+  }
+
+  function applyWorkerFredData(fred) {
+    if (!state.data?.macro?.indicators || !fred) return 0;
+    const inds = state.data.macro.indicators;
+    const setById = (id, item, fmtFn) => {
+      if (!item || !Number.isFinite(Number(item.value))) return false;
+      const ind = inds.find((x) => x.id === id);
+      if (!ind) return false;
+      const v = Math.round(Number(item.value) * 100) / 100;
+      const p = Number.isFinite(Number(item.prev)) ? Math.round(Number(item.prev) * 100) / 100 : ind.numValue;
+      ind.numValue = v;
+      ind.value = fmtFn(v);
+      ind.prev = fmtFn(p);
+      if (item.date) ind.period = `${item.date.slice(2, 7).replace('-', '.')} 발표 (${item.date.slice(5)})`;
+      if (item.date) upsertIndHistory(ind, item.date.slice(2, 10), v);
+      return true;
+    };
+    let cnt = 0;
+    if (setById('us2y', fred.us2y, (v) => `${v.toFixed(2)}%`)) cnt++;
+    if (setById('spread', fred.spread, (v) => `${v >= 0 ? '+' : ''}${v.toFixed(2)}%`)) cnt++;
+    if (setById('hy', fred.hy, (v) => `${v.toFixed(2)}%`)) cnt++;
+    if (setById('unemp', fred.unemp, (v) => `${v.toFixed(1)}%`)) cnt++;
+    if (setById('gdp', fred.gdp, (v) => `${v.toFixed(1)}%`)) cnt++;
+    if (setById('cpi', fred.cpi, (v) => `${v.toFixed(1)}%`)) cnt++;
+    if (fred.fed && Number.isFinite(Number(fred.fed.value))) {
+      const ind = inds.find((x) => x.id === 'fed');
+      if (ind) {
+        const v = Number(fred.fed.value);
+        const low = Math.floor(v * 4) / 4;
+        const high = low + 0.25;
+        ind.numValue = Math.round(v * 100) / 100;
+        ind.value = `${low.toFixed(2)}~${high.toFixed(2)}%`;
+        if (fred.fed.date) ind.period = `${fred.fed.date.slice(2, 7).replace('-', '.')} 기준`;
+        cnt++;
+      }
+    }
+    return cnt;
   }
 
   function applyWorkerMacroQuotes(quotes, marketTimeIso) {
@@ -3181,6 +3358,7 @@
     let fxUpdated = false;
     let macroCount = 0;
     let latestMs = 0;
+    const todayShort = todayStr().slice(2); // YY-MM-DD
 
     const noteTime = (q) => {
       if (q?.marketTimeMs && q.marketTimeMs > latestMs) latestMs = q.marketTimeMs;
@@ -3209,8 +3387,9 @@
       if (vixInd) {
         vixInd.value = String(vixQ.price);
         vixInd.numValue = vixQ.price;
-        vixInd.light = vixQ.price < 18 ? 'green' : vixQ.price < 25 ? 'yellow' : 'red';
-        vixInd.tag = vixQ.price < 18 ? '변동성 안정' : vixQ.price < 25 ? '경계 구간' : '변동성 확대';
+        if (vixQ.prev) vixInd.prev = String(vixQ.prev);
+        vixInd.period = `실시간 (${todayShort.slice(3)})`;
+        upsertIndHistory(vixInd, todayShort, vixQ.price);
       }
       macroCount++;
       noteTime(vixQ);
@@ -3223,8 +3402,8 @@
         oilInd.value = `$${oilQ.price.toFixed(2)}`;
         oilInd.numValue = oilQ.price;
         if (oilQ.prev) oilInd.prev = `$${oilQ.prev.toFixed(2)}`;
-        oilInd.light = oilQ.price <= 75 ? 'green' : oilQ.price <= 82 ? 'yellow' : 'red';
-        oilInd.tag = oilQ.price <= 75 ? '물가 안정' : oilQ.price <= 82 ? '중립 경계' : '물가 자극 경계';
+        oilInd.period = `실시간 (${todayShort.slice(3)})`;
+        upsertIndHistory(oilInd, todayShort, oilQ.price);
       }
       macroCount++;
       noteTime(oilQ);
@@ -3234,13 +3413,33 @@
     if (tnxQ && tnxQ.price > 0.5 && tnxQ.price < 15) {
       const ind10y = state.data.macro.indicators.find((x) => x.id === 'us10y');
       if (ind10y) {
-        ind10y.value = `${tnxQ.price}%`;
+        ind10y.value = `${tnxQ.price.toFixed(2)}%`;
         ind10y.numValue = tnxQ.price;
-        if (tnxQ.prev) ind10y.prev = `${tnxQ.prev}%`;
-        ind10y.light = tnxQ.price <= 4.2 ? 'green' : tnxQ.price <= 4.9 ? 'yellow' : 'red';
+        if (tnxQ.prev) ind10y.prev = `${tnxQ.prev.toFixed(2)}%`;
+        ind10y.period = `실시간 (${todayShort.slice(3)})`;
+        upsertIndHistory(ind10y, todayShort, tnxQ.price);
       }
       macroCount++;
       noteTime(tnxQ);
+    }
+
+    // 추가 실시간 벤치마크 (S&P500 · 나스닥 · 금 · 3개월물 국채)
+    if (!state.data.meta.liveBenchmarks) state.data.meta.liveBenchmarks = {};
+    if (quotes['^GSPC']?.price) {
+      state.data.meta.liveBenchmarks.sp500 = quotes['^GSPC'];
+      noteTime(quotes['^GSPC']);
+    }
+    if (quotes['^IXIC']?.price) {
+      state.data.meta.liveBenchmarks.nasdaq = quotes['^IXIC'];
+      noteTime(quotes['^IXIC']);
+    }
+    if (quotes['GC=F']?.price) {
+      state.data.meta.liveBenchmarks.gold = quotes['GC=F'];
+      noteTime(quotes['GC=F']);
+    }
+    if (quotes['^IRX']?.price) {
+      state.data.meta.liveBenchmarks.irx = quotes['^IRX'];
+      noteTime(quotes['^IRX']);
     }
 
     const latestIso = latestMs ? new Date(latestMs).toISOString() : marketTimeIso || null;
@@ -3254,44 +3453,519 @@
     return { fxUpdated, macroCount, latestIso };
   }
 
-  function applyWorkerAssetQuote(etf, q) {
-    if (!etf || !q || !q.price || q.price <= 0) return;
-    const cur = q.price;
+  // ==================== 전체 화면 실시간 파생 수치·판단·일정 동적 재계산 ====================
+  const UPCOMING_MACRO_SCHEDULE = [
+    { iso: '2026-12-04', date: '12.04 (금)', event: '미국 11월 고용보고서 (NFP)', importance: '매우 높음', note: '실업률 4.1%·임금 상승률 확인 → 금리 경로 핵심 변수' },
+    { iso: '2026-12-10', date: '12.10 (목)', event: '미국 11월 소비자물가 (CPI)', importance: '매우 높음', note: '물가 3%대 둔화 여부 → 10년물 국채금리 분수령' },
+    { iso: '2026-12-16', date: '12.16 (수)', event: '12월 FOMC 금리 결정·점도표', importance: '매우 높음', note: '기준금리 결정 및 2027년 점도표 발표' },
+    { iso: '2026-12-18', date: '12.18 (금)', event: '네 마녀의 날 (선물·옵션 만기)', importance: '높음', note: '동시 만기로 장중 변동성 확대 구간' },
+    { iso: '2026-12-23', date: '12.23 (수)', event: '미국 11월 개인소비지출 물가 (PCE)', importance: '매우 높음', note: '연준 선호 물가지표 · 연말 랠리 여부 결정' },
+    { iso: '2027-01-08', date: '01.08 (금)', event: '미국 12월 고용보고서 (NFP)', importance: '매우 높음', note: '연초 경기·임금 압력 점검' },
+    { iso: '2027-01-13', date: '01.13 (수)', event: '미국 12월 소비자물가 (CPI)', importance: '매우 높음', note: '연초 물가 재상승 여부 확인' },
+    { iso: '2027-01-27', date: '01.27 (수)', event: '1월 FOMC 금리 결정', importance: '매우 높음', note: '2027년 첫 연준 통화정책 회의' },
+    { iso: '2027-02-05', date: '02.05 (금)', event: '미국 1월 고용보고서 (NFP)', importance: '매우 높음', note: '연간 기준 수정 포함 고용 지표' }
+  ];
+
+  function buildLiveCalendar() {
+    const kstNow = new Date(Date.now() + 9 * 60 * 60 * 1000);
+    const todayYmd = `${kstNow.getUTCFullYear()}-${String(kstNow.getUTCMonth() + 1).padStart(2, '0')}-${String(kstNow.getUTCDate()).padStart(2, '0')}`;
+    const todayUtcMs = Date.UTC(kstNow.getUTCFullYear(), kstNow.getUTCMonth(), kstNow.getUTCDate());
+    return UPCOMING_MACRO_SCHEDULE
+      .filter((ev) => ev.iso >= todayYmd)
+      .slice(0, 5)
+      .map((ev) => {
+        const [yy, mm, dd] = ev.iso.split('-').map(Number);
+        const evUtcMs = Date.UTC(yy, mm - 1, dd);
+        const diffDays = Math.round((evUtcMs - todayUtcMs) / 86400000);
+        return {
+          ...ev,
+          dDay: diffDays <= 0 ? 'D-Day' : `D-${diffDays}`
+        };
+      });
+  }
+
+  function recomputeDerivedState() {
+    if (!state.data || !state.data.fx || !state.data.macro || !state.data.overview) return;
+    const { fx, macro, overview } = state.data;
+    const inds = macro.indicators || [];
+    const getInd = (id) => inds.find((x) => x.id === id);
+    const getNum = (id, fb) => {
+      const f = getInd(id);
+      return f && Number.isFinite(Number(f.numValue)) ? Number(f.numValue) : fb;
+    };
+
+    const vix = Number(overview.marketSentiment?.vix) || getNum('vix', 20);
+    const oil = getNum('oil', 80);
+    const us10y = getNum('us10y', 4.5);
+    const us2y = getNum('us2y', 4.5);
+    const spread = getInd('spread') ? Number(getInd('spread').numValue) : +(us10y - us2y).toFixed(2);
+    const hy = getNum('hy', 3.5);
+    const cpi = getNum('cpi', 3.8);
+    const gdp = getNum('gdp', 4.3);
+    const unemp = getNum('unemp', 4.1);
+    const bm = state.data.meta?.liveBenchmarks || {};
+
+    // 1) 환전 구간표("현재 구간") & 환전 신호 실시간 동기화
+    const usdKrw = Number(fx.usdKrw) || 1340;
+    const fxPct = Number(fx.percentile1Y) || 50;
+    const fxStr = Math.round(usdKrw).toLocaleString('ko-KR');
+    fx.light = fxPct <= 40 ? 'green' : fxPct <= 70 ? 'yellow' : 'red';
+    fx.recommendation =
+      fx.light === 'green'
+        ? `1년 하위 ${fxPct}% · 저평가 구간, 분할 환전 유리`
+        : fx.light === 'yellow'
+          ? `1년 하위 ${fxPct}% · 중립 구간, 필요분 분할 환전`
+          : `1년 하위 ${fxPct}% · 고점권, 추격 환전 보류`;
+    overview.fxSignal.light = fx.light;
+    overview.fxSignal.score = 100 - fxPct;
+    overview.fxSignal.label = fx.light === 'green' ? '환전 유리' : fx.light === 'yellow' ? '분할 환전' : '환율 부담';
+    overview.fxSignal.summary = `1년 하위 ${fxPct}%`;
+
+    const zoneIdx = usdKrw < 1320 ? 0 : usdKrw < 1360 ? 1 : usdKrw < 1400 ? 2 : 3;
+    fx.plan = [
+      { zone: '1,320원 미만', desc: '1년 최저권 · 적극 분할 환전', ratio: '40%', status: zoneIdx === 0 ? '현재 구간' : '하단 대기' },
+      { zone: '1,320 ~ 1,360원', desc: '저평가권 · 정기 분할 환전 유리', ratio: '30%', status: zoneIdx === 1 ? '현재 구간' : zoneIdx < 1 ? '상단' : '하단 대기' },
+      { zone: '1,360 ~ 1,400원', desc: '중립권 · 매수 필요분만 분할 환전', ratio: '20%', status: zoneIdx === 2 ? '현재 구간' : zoneIdx < 2 ? '상단 경계' : '하단 대기' },
+      { zone: '1,400원 이상', desc: '고점권 · 소액 환전 또는 대기', ratio: '10%', status: zoneIdx === 3 ? '현재 구간' : '고점 경계' }
+    ];
+
+    // 2) 공포·탐욕 지수(Fear & Greed) 실시간 계산 (VIX + 72종 상승 비율 반영)
+    const allAssets = getAllAssets();
+    const validAssets = allAssets.filter((a) => a.ticker !== 'SGOV' && a.ticker !== 'SHY');
+    const upCount = validAssets.filter((a) => (Number(a.changePct) || 0) >= 0).length;
+    const upRatio = validAssets.length ? upCount / validAssets.length : 0.5;
+    let baseFg = 50;
+    if (vix <= 14) baseFg = 76;
+    else if (vix <= 18) baseFg = 62 + ((18 - vix) / 4) * 14;
+    else if (vix <= 22) baseFg = 46 + ((22 - vix) / 4) * 16;
+    else if (vix <= 28) baseFg = 22 + ((28 - vix) / 6) * 24;
+    else baseFg = Math.max(8, 22 - (vix - 28) * 1.5);
+    const fgScore = Math.max(6, Math.min(94, Math.round(baseFg + (upRatio - 0.5) * 18)));
+    overview.marketSentiment.fearGreed = fgScore;
+    overview.marketSentiment.vix = vix;
+    if (fgScore <= 25 || vix >= 26) {
+      overview.marketSentiment.light = 'red';
+      overview.marketSentiment.label = '극단 공포';
+    } else if (fgScore <= 44 || vix >= 21) {
+      overview.marketSentiment.light = 'yellow';
+      overview.marketSentiment.label = '경계 구간';
+    } else if (fgScore <= 60) {
+      overview.marketSentiment.light = 'yellow';
+      overview.marketSentiment.label = '중립 구간';
+    } else if (fgScore <= 75) {
+      overview.marketSentiment.light = 'green';
+      overview.marketSentiment.label = '심리 안정';
+    } else {
+      overview.marketSentiment.light = 'red';
+      overview.marketSentiment.label = '과열 경계';
+    }
+
+    // 3) 거시 신호 & 홈 결론 1줄 + 부제 + 행동 3줄
+    if (us10y >= 5.0 && oil >= 85) {
+      overview.macroSignal = { light: 'red', label: '금리5%·유가$85↑' };
+    } else if (us10y >= 5.0) {
+      overview.macroSignal = { light: 'red', label: '10년물 5% 돌파' };
+    } else if (oil >= 85) {
+      overview.macroSignal = { light: 'red', label: '유가 $85 돌파' };
+    } else if (us10y >= 4.5 || cpi >= 3.5) {
+      overview.macroSignal = { light: 'yellow', label: '고금리·물가 경계' };
+    } else {
+      overview.macroSignal = { light: 'green', label: '금리·물가 안정' };
+    }
+
+    if (vix >= 25) {
+      overview.headline = '고변동 구간 · 방어 비중 우선';
+      overview.subHeadline = `VIX ${vix} · 10년물 ${us10y.toFixed(2)}% · 유가 $${oil.toFixed(1)} · 환율 ${fxStr}원(하위 ${fxPct}%)`;
+    } else if (us10y >= 5.0 || oil >= 85) {
+      overview.headline = `${fx.light === 'green' ? '환전 유리 · ' : ''}고금리·고유가 선별 분할`;
+      overview.subHeadline = `10년물 ${us10y.toFixed(2)}% · 유가 $${oil.toFixed(1)} 부담 / 환율 ${fxStr}원(하위 ${fxPct}%) · VIX ${vix}`;
+    } else if (vix < 20 && us10y < 4.5 && oil < 80) {
+      overview.headline = '변동성 안정 · 지수·성장주 분할 매수';
+      overview.subHeadline = `VIX ${vix} · 10년물 ${us10y.toFixed(2)}% · 환율 ${fxStr}원(하위 ${fxPct}%)`;
+    } else {
+      overview.headline = `${fx.light === 'green' ? '환전 유리 · ' : ''}우량 지수·배당 중심 분할 매수`;
+      overview.subHeadline = `환율 ${fxStr}원(하위 ${fxPct}%) · VIX ${vix} · 10년물 ${us10y.toFixed(2)}% · 유가 $${oil.toFixed(1)}`;
+    }
+
+    const buyActionText =
+      us10y >= 5.0 || oil >= 85
+        ? '배당·에너지·우량지수 중심 3~4회 분할'
+        : vix >= 25
+          ? '배당·방어주·초단기채 위주 분할'
+          : '우량 지수·배당성장 정기 분할 매수';
+    const buyTickers =
+      us10y >= 5.0 || oil >= 85
+        ? ['SPLG', 'SCHD', 'XLE']
+        : vix >= 25
+          ? ['SCHD', 'SGOV', 'SPLG']
+          : ['SPLG', 'SCHD', 'QQQM'];
+    const warnActionText =
+      us10y >= 5.0
+        ? `10년물 ${us10y.toFixed(2)}% 돌파 · 장기채·3배 레버리지 추격 금지`
+        : vix >= 25
+          ? `VIX ${vix} 고변동 · 3배 레버리지 진입 금지`
+          : '3배 레버리지·과열(RSI 70↑) 추격 금지';
+    const warnTickers = us10y >= 5.0 ? ['TLT', 'SOXL', 'TQQQ'] : ['SOXL', 'TQQQ', 'NRGU'];
+
+    overview.todayActions = [
+      {
+        tag: '환전',
+        light: fx.light,
+        text: `${fxStr}원 (하위 ${fxPct}%) · ${fx.light === 'green' ? '분할 환전 유리' : fx.light === 'yellow' ? '필요분 분할 환전' : '추격 환전 보류'}`,
+        tickers: ['SGOV']
+      },
+      { tag: '매수', light: 'green', text: buyActionText, tickers: buyTickers },
+      { tag: '주의', light: 'red', text: warnActionText, tickers: warnTickers }
+    ];
+
+    // 4) 추천 ETF TOP 3 실시간 점수·수치 반영
+    if (overview.recommendations) {
+      const etfMap = new Map((state.data.etfs || []).map((e) => [e.ticker, e]));
+      const pickList = [];
+      const core = etfMap.get('SPLG') || etfMap.get('VOO');
+      const def = oil >= 85 ? (etfMap.get('XLE') || etfMap.get('SCHD')) : (etfMap.get('SCHD') || etfMap.get('SGOV'));
+      const third = us10y >= 5.0 ? (etfMap.get('SGOV') || etfMap.get('SCHD')) : (etfMap.get('QQQM') || etfMap.get('DGRO'));
+      if (core) pickList.push({ ticker: core.ticker, role: '핵심 지수', reason: `S&P500 저보수 · 고점대비 ${core.mddFromHigh}% · 매력도 ${core.score}점` });
+      if (def && def.ticker !== core?.ticker) {
+        pickList.push({
+          ticker: def.ticker,
+          role: def.ticker === 'XLE' ? '유가 헤지' : '배당 방어',
+          reason: def.ticker === 'XLE' ? `WTI $${oil.toFixed(1)} 강세 수혜 · 배당 ${def.dividendYield}` : `고금리 방어 · 배당 ${def.dividendYield} · 매력도 ${def.score}점`
+        });
+      }
+      if (third && !pickList.some((p) => p.ticker === third.ticker)) {
+        pickList.push({
+          ticker: third.ticker,
+          role: third.ticker === 'SGOV' ? '달러 파킹' : '성장 분할',
+          reason: third.ticker === 'SGOV' ? `10년물 ${us10y.toFixed(2)}% 구간 현금 대기 · 배당 ${third.dividendYield}` : `고점대비 ${third.mddFromHigh}% · RSI ${third.rsi14}`
+        });
+      }
+      if (pickList.length) overview.recommendations.topPicks = pickList;
+    }
+
+    // 5) 10대 거시지표 상태·태그·한줄해석·구간 현재위치 실시간 동기화
+    const syncZones = (ind, idx) => {
+      if (!ind || !Array.isArray(ind.zones)) return;
+      ind.zones.forEach((z, i) => { z.current = i === idx; });
+    };
+    const vixInd = getInd('vix');
+    if (vixInd) {
+      vixInd.light = vix < 18 ? 'green' : vix < 25 ? 'yellow' : 'red';
+      vixInd.tag = vix < 18 ? '변동성 안정' : vix < 25 ? '경계 완화' : '변동성 확대';
+      vixInd.impact = vix < 18 ? '18 미만 · 변동성 안정, 정기 분할 매수 적합' : vix < 25 ? '18~24 구간 · 급락 공포 진정, 우량주 분할 매수' : '25 이상 · 급등락 구간, 레버리지 금지';
+      vixInd.verdictHeadline = `VIX ${vix} — ${vixInd.impact}`;
+      syncZones(vixInd, vix < 18 ? 0 : vix < 25 ? 1 : 2);
+    }
+    const oilInd = getInd('oil');
+    if (oilInd) {
+      oilInd.light = oil <= 75 ? 'green' : oil <= 84 ? 'yellow' : 'red';
+      oilInd.tag = oil <= 75 ? '물가 안정' : oil <= 84 ? '경계 구간' : '$85 돌파 · 물가 자극';
+      oilInd.impact = oil <= 75 ? '$75 이하 · 물가 하향 기여, 성장주 유리' : oil <= 84 ? '$76~84 · 인플레 경계, 에너지 일부 헤지' : '$85 돌파 · 인플레 재자극, 에너지(XLE) 유리·기술주 부담';
+      oilInd.verdictHeadline = `WTI $${oil.toFixed(2)} — ${oilInd.impact}`;
+      syncZones(oilInd, oil <= 75 ? 0 : oil <= 84 ? 1 : 2);
+    }
+    const ind10y = getInd('us10y');
+    if (ind10y) {
+      ind10y.light = us10y <= 4.2 ? 'green' : us10y < 5.0 ? 'yellow' : 'red';
+      ind10y.tag = us10y <= 4.2 ? '금리 안정' : us10y < 5.0 ? '고금리 경계' : '5% 돌파 · 금리 압박';
+      ind10y.impact = us10y <= 4.2 ? '4.2% 이하 · 성장주·장기채(TLT) 우호' : us10y < 5.0 ? '4.2~4.9% · 고금리 부담, 배당·단기채 병행' : '5.0% 돌파 · 장기채(TLT)·고밸류 기술주 압박, SGOV 유리';
+      ind10y.verdictHeadline = `미국 10년물 ${us10y.toFixed(2)}% — ${ind10y.impact}`;
+      syncZones(ind10y, us10y <= 4.2 ? 0 : us10y < 5.0 ? 1 : 2);
+    }
+    const ind2y = getInd('us2y');
+    if (ind2y) {
+      ind2y.light = us2y <= 4.0 ? 'green' : us2y <= 4.7 ? 'yellow' : 'red';
+      ind2y.tag = us2y <= 4.0 ? '인하 반영' : us2y <= 4.7 ? '동결 반영' : '긴축 경계';
+      ind2y.impact = us2y > 4.7 ? '4.7% 상회 · 연준 동결·인상 경계 반영' : '연준 단기 금리 경로 선반영 구간';
+    }
+    const spInd = getInd('spread');
+    if (spInd) {
+      spInd.light = spread >= 0 ? 'green' : 'red';
+      spInd.tag = spread >= 0 ? '정상 구간' : '역전 (침체 경계)';
+      spInd.impact = spread >= 0 ? `장기 > 단기 (${spread >= 0 ? '+' : ''}${spread.toFixed(2)}%p) · 단기 침체 신호 없음` : '장단기 역전 · 경기 둔화 경계 필요';
+    }
+    const hyInd = getInd('hy');
+    if (hyInd) {
+      hyInd.light = hy < 4.0 ? 'green' : hy < 5.5 ? 'yellow' : 'red';
+      hyInd.tag = hy < 4.0 ? '신용 안정' : hy < 5.5 ? '경계 구간' : '신용 경색';
+      hyInd.impact = hy < 4.0 ? '4% 미만 · 기업 부도·신용 위기 신호 없음' : '스프레드 확대 · 고위험 자산 비중 축소';
+    }
+
+    // 6) 지금 세계 경제 스토리 4단계 (100% 라이브 수치 기반)
+    const goldPrice = bm.gold?.price ? `$${Math.round(bm.gold.price).toLocaleString('en-US')}` : null;
+    const spText = bm.sp500?.price ? `S&P500 ${Math.round(bm.sp500.price).toLocaleString('en-US')}(${fmtPct(bm.sp500.changePct || 0)})` : '';
+    const ndxText = bm.nasdaq?.price ? `나스닥 ${Math.round(bm.nasdaq.price).toLocaleString('en-US')}(${fmtPct(bm.nasdaq.changePct || 0)})` : '';
+    const idxSummary = [spText, ndxText].filter(Boolean).join(' · ');
+
+    macro.globalStory = [
+      {
+        step: '1',
+        stage: '원자재 · 물가 변수',
+        light: oil >= 85 ? 'red' : oil >= 78 ? 'yellow' : 'green',
+        title: `WTI 유가 $${oil.toFixed(2)}${goldPrice ? ` · 금 ${goldPrice}` : ''}`,
+        desc: oil >= 85
+          ? `유가가 $85를 돌파해 수입 물가와 인플레 우려를 자극 중. 에너지(XLE) 강세, 성장주 부담.`
+          : `유가 $${oil.toFixed(1)} 수준으로 $85 아래 유지. 물가 급등 압박은 제한적.`
+      },
+      {
+        step: '2',
+        stage: '미국 실물 · 물가',
+        light: cpi >= 3.5 ? 'red' : 'yellow',
+        title: `GDP ${gdp}% · 실업률 ${unemp}% · 물가 ${cpi}%`,
+        desc: `성장(${gdp}%)·고용(${unemp}%)은 탄탄하나 물가(${cpi}%)가 연준 목표(2%)를 상회해 금리 인하 지연.`
+      },
+      {
+        step: '3',
+        stage: '국채금리 · 변동성',
+        light: us10y >= 5.0 || vix >= 25 ? 'red' : 'yellow',
+        title: `10년물 ${us10y.toFixed(2)}% · 2년물 ${us2y.toFixed(2)}% · VIX ${vix}`,
+        desc: us10y >= 5.0
+          ? `VIX(${vix})는 진정됐으나 10년물 5% 돌파로 장기채(TLT)·고밸류 기술주에 직접 압박.`
+          : vix >= 25
+            ? `VIX ${vix} 고변동 구간 · 기술·반도체 변동성 확대, 레버리지 금지.`
+            : `10년물 ${us10y.toFixed(2)}% · VIX ${vix}로 극단 공포 진정.`
+      },
+      {
+        step: '4',
+        stage: '현재 대응 기준',
+        light: fx.light === 'green' ? 'green' : 'yellow',
+        title: `환율 ${fxStr}원(하위 ${fxPct}%) · ${buyTickers.join('·')} 중심 분할`,
+        desc: `${idxSummary ? `${idxSummary}. ` : ''}${us10y >= 5.0 || oil >= 85 ? '환전은 유리하나 금리·유가 부담 구간 → 배당·에너지·SGOV 병행, 장기채 추격 보류.' : '우량 지수·배당성장 중심 3~4회 분할 매수 유지.'}`
+      }
+    ];
+
+    // 7) 전쟁 · 지정학 · 돌발 변수 체크 (라이브 수치 + 라이브 뉴스 키워드 반영)
+    const liveNewsList = (macro.globalNews || []).filter(isStrictlyEconNewsItem).map((n) => cleanNewsItem(n));
+    macro.globalNews = liveNewsList;
+    const newsTitles = liveNewsList.map((n) => n.title).join(' ');
+    const hasTariffNews = /관세|무역|중국|트럼프/.test(newsTitles);
+    const hasAiNews = /엔비디아|반도체|AI|구글|메타|세일즈포스|테슬라/i.test(newsTitles);
+
+    macro.geopolitics = [
+      {
+        title: '중동 · 에너지 공급망',
+        light: oil >= 85 ? 'red' : oil >= 78 ? 'yellow' : 'green',
+        status: oil >= 85 ? '$85 돌파 경계' : oil >= 78 ? '경계 구간' : '안정',
+        trigger: `현재 WTI $${oil.toFixed(2)} (경계 기준 $80 / 위험 $85)${goldPrice ? ` · 금 ${goldPrice}` : ''}`,
+        chain: '유가 $85↑ 지속 → CPI 재상승 → 연준 긴축 → 기술주·장기채 압박',
+        good: ['XLE', 'XOM', 'CVX', 'GLD'],
+        bad: ['QQQM', 'TLT', 'SOXL']
+      },
+      {
+        title: '미국 10년물 국채금리 발작',
+        light: us10y >= 5.0 ? 'red' : us10y >= 4.6 ? 'yellow' : 'green',
+        status: us10y >= 5.0 ? '5% 돌파 경계' : us10y >= 4.6 ? '고금리 주의' : '안정',
+        trigger: `현재 10년물 ${us10y.toFixed(2)}% · 2년물 ${us2y.toFixed(2)}% (장단기차 ${spread >= 0 ? '+' : ''}${spread.toFixed(2)}%p)`,
+        chain: '10년물 5% 안착 → 성장주 할인율 상승 + 장기채(TLT) 가격 하락',
+        good: ['SGOV', 'SHY', 'SCHD', 'XLF'],
+        bad: ['TLT', 'IWM', 'TQQQ']
+      },
+      {
+        title: '미 관세 · 글로벌 공급망',
+        light: hasTariffNews ? 'red' : 'yellow',
+        status: hasTariffNews ? '관련 속보 발생' : '상시 점검',
+        trigger: `원/달러 ${fxStr}원 · DXY ${fx.dxy} · 미 관세 협상 및 보복 조치 여부`,
+        chain: '관세 확대 → 수입 물가 상승·반도체 원가 압박 / 유예 시 글로벌 증시 반등',
+        good: ['GLD', 'SGOV', 'BRK-B'],
+        bad: ['SOXX', 'SMH', 'TSM']
+      },
+      {
+        title: 'AI 빅테크 실적 · 칩 경쟁',
+        light: hasAiNews ? 'yellow' : 'green',
+        status: hasAiNews ? '변동성 점검' : '정상',
+        trigger: `현재 VIX ${vix} · 빅테크 AI 투자 회수·자체칩 전환(구글·메타 등) 속보`,
+        chain: 'AI 설비투자 유지 시 반도체 수혜 / 마진 둔화·경쟁 심화 시 고PER 조정',
+        good: ['MSFT', 'GOOGL', 'AVGO', 'SPLG'],
+        bad: ['SOXL', 'TQQQ']
+      }
+    ];
+
+    // 8) 30초 국제 정황 핵심 정리 (정제된 최신 뉴스 상위 3건)
+    if (liveNewsList.length) {
+      macro.globalSummary = liveNewsList.slice(0, 3).map((n) => ({
+        topic: /관세|무역|중국|전쟁|중동|유가/.test(n.title)
+          ? '유가·지정학'
+          : /연준|금리|물가|CPI|PCE|국채|채권|고용/.test(n.title)
+            ? '금리·물가'
+            : /반도체|나스닥|엔비디아|빅테크|AI|구글|메타|테슬라|세일즈포스|스노우플레이크/i.test(n.title)
+              ? 'AI·빅테크'
+              : /환율|달러|금값/.test(n.title)
+                ? '환율·달러'
+                : '미국 증시',
+        light: n.sentiment === 'positive' ? 'green' : n.sentiment === 'negative' ? 'red' : 'yellow',
+        text: `[${n.source} ${n.publishedAt}] ${n.title.length > 48 ? `${n.title.slice(0, 47)}…` : n.title}`
+      }));
+    }
+
+    // 9) 다가오는 주요 일정 — 오늘(KST) 기준 D-Day 자동 계산 (지난 일정 제외)
+    macro.calendar = buildLiveCalendar();
+
+    // 10) 72종 전체 신호등·한줄 결론·매수구간을 실시간 지표 기준으로 안전 재계산 (물타기 편향·구문구 제거)
+    for (const asset of allAssets) {
+      scoreAssetSafely(asset, { vix, us10y, oil, fxPct });
+    }
+  }
+
+  function scoreAssetSafely(etf, ctx = {}) {
+    if (!etf || !etf.price) return;
+    const cur = Number(etf.price);
+    const ma200 = Number(etf.ma200) || cur;
     const high52 = Math.max(Number(etf.high52w) || cur, cur);
     const low52 = Math.min(Number(etf.low52w) || cur, cur);
-    const mdd = high52 > 0 ? Math.round(((cur - high52) / high52) * 10000) / 100 : etf.mddFromHigh;
-    const ma200 = Number(etf.ma200) || cur;
+    const mdd = high52 > 0 ? Math.round(((cur - high52) / high52) * 10000) / 100 : 0;
     const ma200Diff = ma200 > 0 ? Math.round(((cur - ma200) / ma200) * 10000) / 100 : 0;
+    const rsi14 = Number(etf.rsi14) || 50;
 
-    etf.price = cur;
-    etf.changePct = Number(q.changePct) || 0;
     etf.high52w = Math.round(high52 * 100) / 100;
     etf.low52w = Math.round(low52 * 100) / 100;
     etf.mddFromHigh = mdd;
     etf.ma200DiffPct = ma200Diff;
 
-    const pos = (etf.news || []).filter((n) => n.sentiment === 'positive').length;
-    const neg = (etf.news || []).filter((n) => n.sentiment === 'negative').length;
-    const newsScore = Math.min(95, Math.max(15, 50 + (pos - neg) * 12));
-    const valScore = Math.min(95, Math.max(25, Math.round(55 + Math.abs(mdd) * 2.5)));
-    const rsi14 = Number(etf.rsi14) || 50;
-    const techScore = rsi14 < 35 ? 86 : rsi14 < 48 ? 74 : rsi14 < 62 ? 58 : rsi14 < 72 ? 42 : 28;
-    const fxBonus = 100 - (state.data.fx.percentile1Y || 50);
-    const score = Math.round(valScore * 0.35 + techScore * 0.3 + newsScore * 0.2 + fxBonus * 0.15);
-    const light = score >= 68 ? 'green' : score >= 48 ? 'yellow' : 'red';
-    etf.score = score;
-    etf.light = light;
-    etf.actionBadge = light === 'green' ? '분할매수 유리' : light === 'yellow' ? '중립 · 분할' : '변동성 주의';
+    const vix = ctx.vix ?? (Number(state.data?.overview?.marketSentiment?.vix) || 20);
+    const us10y = ctx.us10y ?? (Number(state.data?.macro?.indicators?.find((x) => x.id === 'us10y')?.numValue) || 4.5);
+    const oil = ctx.oil ?? (Number(state.data?.macro?.indicators?.find((x) => x.id === 'oil')?.numValue) || 78);
+    const fxPct = ctx.fxPct ?? (Number(state.data?.fx?.percentile1Y) || 50);
 
-    if (etf.ticker !== 'SGOV' && etf.priceZones) {
-      const pz = etf.priceZones;
-      const zLight = cur <= pz.buyHigh ? 'green' : cur <= pz.fairHigh ? 'yellow' : 'red';
-      pz.light = zLight;
-      pz.status = zLight === 'green' ? '적극 분할 구간' : zLight === 'yellow' ? '적정 적립 구간' : '추격 주의 구간';
+    const isCash = etf.ticker === 'SGOV' || etf.ticker === 'SHY';
+    const isLev3x = etf.category === '레버리지' || ['SOXL', 'TQQQ', 'NRGU', 'SQQQ'].includes(etf.ticker);
+    const isLongBond = etf.ticker === 'TLT';
+    const isEnergy = ['XLE', 'USO', 'XOM', 'CVX'].includes(etf.ticker);
+
+    // 1) 초단기 국채(SGOV·SHY): 현금 대기자산
+    if (isCash) {
+      etf.score = 82;
+      etf.light = 'green';
+      etf.actionBadge = '달러 파킹';
+      etf.actionSummary = `미국 초단기 국채 · 원금 변동 최소, 대기자금 연 ${etf.dividendYield || '4%대'} 이자 수취용.`;
+      etf.strategy = '수시 파킹 매수';
+      etf.entryRatio = '대기자금 자유';
+      etf.priceZones = {
+        buyLow: Math.round(low52 * 100) / 100,
+        buyHigh: Math.round((cur + 0.15) * 100) / 100,
+        fairHigh: Math.round((high52 + 0.2) * 100) / 100,
+        overPrice: Math.round((high52 + 0.2) * 100) / 100,
+        status: '수시 매수 구간',
+        light: 'green',
+        note: '원금 변동이 거의 없어 환전한 달러 임시 보관용'
+      };
+      return;
     }
 
+    // 2) 객관 4항목 100점 공식 (추세35 + 건강한 눌림30 + RSI20 + 거시·환율15)
+    // 추세 안전성 (하락 칼날 감점!)
+    const trendPts =
+      ma200Diff >= 2 ? 34 :
+      ma200Diff >= 0 ? 30 :
+      ma200Diff >= -5 ? 20 :
+      ma200Diff >= -12 ? 12 : 6;
+
+    // 가격 매력도 (건강한 -4~-18% 눌림 최우대, -28%↑ 폭락은 하락 위험으로 감점)
+    const drop = Math.abs(Math.min(0, mdd));
+    const pricePts =
+      drop >= 5 && drop <= 16 ? 28 :
+      drop > 16 && drop <= 24 ? 22 :
+      drop >= 2 && drop < 5 ? 21 :
+      drop < 2 ? 15 : 11;
+
+    // RSI (32~48 건강한 눌림 최우대, 70↑ 과열 감점)
+    const rsiPts =
+      rsi14 >= 32 && rsi14 <= 48 ? 19 :
+      rsi14 > 48 && rsi14 <= 60 ? 15 :
+      rsi14 < 32 ? 13 :
+      rsi14 <= 68 ? 9 : 3;
+
+    // 환율·거시 보정
+    let macroPts = fxPct <= 40 ? 13 : fxPct <= 70 ? 9 : 5;
+    if (isEnergy && oil >= 84) macroPts = 15;
+    if (isLongBond && us10y >= 5.0) macroPts = 2;
+
+    let score = Math.max(15, Math.min(94, Math.round(trendPts + pricePts + rsiPts + macroPts)));
+
+    // 3) 안전 상한선 (하드 룰)
+    if (isLev3x) {
+      if (vix >= 20 || ma200Diff < 0) score = Math.min(score, 40);
+      else score = Math.min(score, 58); // 레버리지는 초록불 금지
+    } else if (isLongBond && us10y >= 5.0) {
+      score = Math.min(score, 54); // 10년물 5%↑ 시 장기채 초록불 금지
+    } else if (ma200Diff < -6) {
+      score = Math.min(score, 56); // 200일선 -6% 이탈 하락추세 종목은 초록불 금지
+    }
+
+    const light = score >= 70 ? 'green' : score >= 48 ? 'yellow' : 'red';
+    etf.score = score;
+    etf.light = light;
+    etf.actionBadge = isLev3x
+      ? (light === 'red' ? '고위험 · 관망' : '단기 주의')
+      : light === 'green'
+        ? '분할매수 유리'
+        : light === 'yellow'
+          ? '중립 · 분할'
+          : '하락·과열 주의';
+
+    // 4) 동적 가격 구간 계산
+    const buyLow = Math.round(Math.max(low52, ma200 * 0.94) * 100) / 100;
+    let buyHigh = Math.round(Math.min(high52 * 0.94, ma200 * 1.03) * 100) / 100;
+    if (buyHigh <= buyLow) buyHigh = Math.round(buyLow * 1.04 * 100) / 100;
+    const fairHigh = Math.round(Math.max(buyHigh * 1.04, high52 * 0.97) * 100) / 100;
+    const zLight = cur <= buyHigh ? 'green' : cur <= fairHigh ? 'yellow' : 'red';
+    etf.priceZones = {
+      buyLow,
+      buyHigh,
+      fairHigh,
+      overPrice: fairHigh,
+      status: zLight === 'green' ? '적극 분할 구간' : zLight === 'yellow' ? '적정 적립 구간' : '고점 근접 주의',
+      light: zLight,
+      note: zLight === 'green'
+        ? `200일선(${fmtUsd(ma200)}) 부근 할인 가격대`
+        : zLight === 'yellow'
+          ? '과열 없는 중간 가격대 · 정액 분할 가능'
+          : `1년 고점(${fmtUsd(high52)}) 근접 · 추격 매수 보류`
+    };
+
+    // 5) 100% 라이브 기반 1줄 결론 (옛날 스냅샷 문구 완전 덮어쓰기)
+    if (isLev3x) {
+      etf.actionSummary = `3배 레버리지 고위험 · 현재 VIX ${vix}, 200일선 ${ma200Diff >= 0 ? '위' : '아래'}(${ma200Diff}%). 하락 시 손실 3배 → VIX 18↓ 안착 전 진입 금지.`;
+      etf.strategy = '관망 · 장기 금지';
+      etf.entryRatio = '5% 이하 단기만';
+    } else if (isLongBond && us10y >= 5.0) {
+      etf.actionSummary = `미국 10년물 ${us10y.toFixed(2)}% (5% 돌파) · 금리가 오르면 장기채 가격은 하락. 금리 꺾임 확인 후 진입.`;
+      etf.strategy = '금리 진정 대기';
+      etf.entryRatio = '관망 · 소액';
+    } else if (ma200Diff < 0) {
+      etf.actionSummary = `200일 평균선(${fmtUsd(ma200)}) 아래 하락 추세(${ma200Diff}%). 바닥 확인 전 무리한 물타기 금지, 소액 분할만.`;
+      etf.strategy = '추세 회복 확인';
+      etf.entryRatio = '10~15% 소액';
+    } else if (rsi14 >= 70) {
+      etf.actionSummary = `상승 추세이나 단기 과열(RSI ${rsi14}). 추격 매수 보류, 조정 시 ${fmtUsd(buyHigh)} 부근 분할.`;
+      etf.strategy = '눌림목 대기';
+      etf.entryRatio = '10~15% 분할';
+    } else if (drop >= 5) {
+      etf.actionSummary = `200일선 위 상승 추세 유지 + 고점 대비 ${mdd}% 건강한 눌림. 3~4회 분할 매수 유리.`;
+      etf.strategy = '3~4회 분할 매수';
+      etf.entryRatio = '1회 20~25%';
+    } else {
+      etf.actionSummary = `상승 추세 유지 · 고점 대비 ${mdd}%. 일괄 매수 대신 정해진 날짜에 정액 적립.`;
+      etf.strategy = '정기 적립 분할';
+      etf.entryRatio = '1회 15~20%';
+    }
+  }
+
+  function applyWorkerAssetQuote(etf, q) {
+    if (!etf || !q || !q.price || q.price <= 0) return;
+    const cur = q.price;
+    etf.price = cur;
+    etf.changePct = Number(q.changePct) || 0;
+    if (q.high52w > 0) etf.high52w = q.high52w;
+    if (q.low52w > 0) etf.low52w = q.low52w;
+    if (q.ma200 > 0) etf.ma200 = q.ma200;
+    if (q.rsi14 != null) etf.rsi14 = q.rsi14;
+    if (q.return1Y != null) etf.return1Y = q.return1Y;
+    if (q.volRatio != null) etf.volRatio = q.volRatio;
+
+    scoreAssetSafely(etf);
+
     if (Array.isArray(etf.history) && etf.history.length) {
-      etf.history[etf.history.length - 1] = { date: todayStr(), close: cur, ma200 };
+      etf.history[etf.history.length - 1] = { date: todayStr(), close: cur, ma200: etf.ma200 };
     }
   }
 
@@ -3302,8 +3976,9 @@
   }
 
   const assetNewsFetchedMap = new Map();
-  const CLIENT_EXCLUDE_NEWS_RE = /방역|조류인플루엔자|구제역|농식품|축산|수감자|탈주|살인|폭행|체포|경찰|검찰|국회|여당|야당|연예|드라마|축구|야구|날씨|태풍|지진|단전|전력난|화재|교통사고|수능|입시|청약|전세|월세|분양|아파트/i;
-  const CLIENT_STRICT_ECON_RE = /뉴욕증시|미국\s*증시|미\s*증시|월가|나스닥|S&P|다우|ETF|연준|Fed|FOMC|파월|기준금리|국채|채권|금리|소비자물가|물가|CPI|PCE|인플레|GDP|고용|실업|환율|원달러|달러|국제유가|유가|WTI|금값|관세|무역전쟁|엔비디아|애플|마이크로소프트|테슬라|아마존|구글|메타|브로드컴|TSMC|ASML|마이크론|반도체|빅테크|실적|배당|리츠|증시|주식|주가|선물|경기/i;
+  // 비경제 + 국내 개별주 홍보([MK시그널]·종목코드 6자리·코스콤·칼럼·행사 등) 철저 제외
+  const CLIENT_EXCLUDE_NEWS_RE = /방역|조류인플루엔자|구제역|농식품|축산|수감자|탈주|살인|폭행|체포|경찰|검찰|국회|여당|야당|연예|드라마|축구|야구|날씨|태풍|지진|단전|전력난|화재|교통사고|수능|입시|청약|전세|월세|분양|아파트|MK시그널|특징주|코스피|코스닥|코스콤|토큰화|\[율곡로\]|\[사설\]|\[칼럼\]|\[기고\]|목표가\s*상향|유상증자|상장폐지|공시|NH투자|키움증권|미래에셋|삼성증권|한국투자증권|KB증권|K-증시|식약처|비관세장벽|K푸드|기념행사|업무협약|MOU|박람회|[\(\[]\d{6}[\)\]]/i;
+  const CLIENT_STRICT_ECON_RE = /뉴욕증시|미국\s*증시|미\s*증시|월가|월스트리트|나스닥|S&P|다우|ETF|연준|Fed|FOMC|파월|기준금리|미국\s*국채|미\s*국채|10년물|금리|소비자물가|물가|CPI|PCE|인플레|미국\s*경제|미국경제|GDP|고용|실업|환율|원달러|달러|국제유가|유가|WTI|금값|관세|무역전쟁|엔비디아|애플|마이크로소프트|테슬라|아마존|구글|메타|브로드컴|TSMC|ASML|마이크론|스페이스X|세일즈포스|스노우플레이크|버크셔|오라클|팔란티어|JP모건|골드만삭스|블랙록|반도체|빅테크|미국\s*주식/i;
 
   function isStrictlyEconNewsItem(item) {
     const title = String(item?.title || '');
@@ -3323,22 +3998,9 @@
     if (!base) return null;
     const json = await fetchJsonWithTimeout(`${base}/?news=1`, timeoutMs);
     if (!json || !json.ok || !Array.isArray(json.globalNews) || !json.globalNews.length) return null;
-    const filtered = json.globalNews.filter(isStrictlyEconNewsItem);
+    const filtered = json.globalNews.filter(isStrictlyEconNewsItem).map((n) => cleanNewsItem(n));
     if (!filtered.length) return null;
     state.data.macro.globalNews = filtered;
-    state.data.macro.globalSummary = filtered.slice(0, 3).map((n) => ({
-      topic: /관세|무역|중국|전쟁|중동/.test(n.title)
-        ? '무역·지정학'
-        : /연준|금리|물가|CPI|PCE|인플레/.test(n.title)
-          ? '물가·금리'
-          : /반도체|나스닥|엔비디아|빅테크/i.test(n.title)
-            ? '기술·AI'
-            : /국채|채권|환율|달러|금|유가/.test(n.title)
-              ? '환율·채권·유가'
-              : '글로벌 증시',
-      light: n.sentiment === 'positive' ? 'green' : n.sentiment === 'negative' ? 'red' : 'yellow',
-      text: n.title.length > 54 ? `${n.title.slice(0, 53)}…` : n.title
-    }));
     state.data.meta.newsUpdatedAt = json.latestNewsIso || new Date().toISOString();
     return filtered.length;
   }
@@ -3352,13 +4014,49 @@
     const q = `${etf.ticker} ${etf.krName.split('(')[0].trim()}`;
     const json = await fetchJsonWithTimeout(`${base}/?news=1&q=${encodeURIComponent(q)}`, 8000);
     if (json && json.ok && Array.isArray(json.news) && json.news.length) {
-      etf.news = json.news;
-      try { localStorage.setItem(LIVE_CACHE_KEY, JSON.stringify(state.data)); } catch {}
-      if (state.selectedTicker === etf.ticker && $('#etfModalBackdrop')?.classList.contains('open')) {
-        renderDrawerContent(etf);
+      const cleaned = json.news.filter(isStrictlyEconNewsItem).map((n) => cleanNewsItem(n, etf.ticker));
+      if (cleaned.length) {
+        etf.news = cleaned;
+        try { localStorage.setItem(LIVE_CACHE_KEY, JSON.stringify(state.data)); } catch {}
+        if (state.selectedTicker === etf.ticker && $('#etfModalBackdrop')?.classList.contains('open')) {
+          renderDrawerContent(etf);
+        }
+        renderEtfList();
       }
-      renderEtfList();
     }
+  }
+
+  async function syncAllWorkerAssets(timeoutMs = 6000) {
+    const allAssets = getAllAssets();
+    const batches = [];
+    for (let i = 0; i < allAssets.length; i += 20) {
+      batches.push(allAssets.slice(i, i + 20));
+    }
+    const batchResults = await Promise.all(
+      batches.map((b) => fetchWorkerQuotes(b.map((a) => a.ticker), timeoutMs, true))
+    );
+    let updatedCount = 0;
+    let maxMarketMs = 0;
+    batchResults.forEach((res, bi) => {
+      if (!res?.quotes) return;
+      for (const asset of batches[bi]) {
+        const q = res.quotes[asset.ticker];
+        if (q) {
+          applyWorkerAssetQuote(asset, q);
+          updatedCount++;
+          if (q.marketTimeMs && q.marketTimeMs > maxMarketMs) maxMarketMs = q.marketTimeMs;
+        }
+      }
+    });
+    if (maxMarketMs > 0) {
+      const prevMs = state.data.meta.updatedAt ? new Date(state.data.meta.updatedAt).getTime() : 0;
+      if (maxMarketMs > prevMs) {
+        const iso = new Date(maxMarketMs).toISOString();
+        state.data.meta.updatedAt = iso;
+        state.data.meta.updatedLabel = `실시간 ${formatKstFromDate(iso)} · LIVE`;
+      }
+    }
+    return updatedCount;
   }
 
   async function runBrowserLiveRefresh() {
@@ -3367,44 +4065,22 @@
     let etfUpdatedCount = 0;
     let newsUpdatedCount = 0;
 
-    // ★ 최우선: 나만의 Cloudflare Worker 실시간 중계기가 연결된 경우 (1~2초 만에 환율+거시+72종 시세+최신 신문기사 전체 실시간 반영!)
+    // ★ 최우선: Cloudflare Worker 실시간 중계기 (거시 10종 + FRED 공식지표 + 72종 시세 + 글로벌 뉴스 일괄 갱신)
     if (getWorkerUrl()) {
-      const [fxPack, globalNewsCnt] = await Promise.all([
-        fetchWorkerQuotes(null, 5000),
-        fetchWorkerGlobalNews(6500)
+      const [fxPack, fredPack, globalNewsCnt] = await Promise.all([
+        fetchWorkerQuotes(MACRO_WORKER_SYMBOLS, 5500),
+        fetchWorkerMacroFred(5500),
+        fetchWorkerGlobalNews(7000)
       ]);
       if (globalNewsCnt) newsUpdatedCount = globalNewsCnt;
+      if (fredPack?.fred) applyWorkerFredData(fredPack.fred);
       if (fxPack) {
         const applied = applyWorkerMacroQuotes(fxPack.quotes, fxPack.marketTimeIso);
         fxUpdated = applied.fxUpdated;
         fxSource = 'Cloudflare LIVE';
         renderAllTabs();
 
-        const allAssets = getAllAssets();
-        const batches = [];
-        for (let i = 0; i < allAssets.length; i += 20) {
-          batches.push(allAssets.slice(i, i + 20));
-        }
-        const batchResults = await Promise.all(
-          batches.map((b) => fetchWorkerQuotes(b.map((a) => a.ticker), 6000))
-        );
-        let maxMarketMs = 0;
-        batchResults.forEach((res, bi) => {
-          if (!res?.quotes) return;
-          for (const asset of batches[bi]) {
-            const q = res.quotes[asset.ticker];
-            if (q) {
-              applyWorkerAssetQuote(asset, q);
-              etfUpdatedCount++;
-              if (q.marketTimeMs && q.marketTimeMs > maxMarketMs) maxMarketMs = q.marketTimeMs;
-            }
-          }
-        });
-        if (maxMarketMs > 0) {
-          const iso = new Date(maxMarketMs).toISOString();
-          state.data.meta.updatedAt = iso;
-          state.data.meta.updatedLabel = `실시간 ${formatKstFromDate(iso)} · LIVE`;
-        }
+        etfUpdatedCount = await syncAllWorkerAssets(6000);
         state.data.meta.liveEngine = 'worker';
         state.data.meta.sourceMode = 'live';
         renderAllTabs();
@@ -3421,7 +4097,6 @@
       if (liveFxRes && applyLiveFxRate(liveFxRes.rate)) {
         fxUpdated = true;
         fxSource = liveFxRes.source;
-        // 버튼을 누른 가짜 시각이 아니라, 환율 서버가 실제 산출·제공한 시각만 정직하게 반영
         if (liveFxRes.providedLabel) state.data.meta.fxProvidedLabel = liveFxRes.providedLabel;
         if (liveFxRes.providedIso) {
           const prevTs = state.data.meta.updatedAt ? new Date(state.data.meta.updatedAt).getTime() : 0;
@@ -3436,7 +4111,7 @@
 
     renderAllTabs();
 
-    // 2단계 폴백 (빠른 프로브 1회 후 전체 병렬 조회 — 실제 시세를 받아온 경우에만 기준 시각 갱신)
+    // 2단계 폴백
     const allLiveTargets = getAllAssets();
     const firstEtf = allLiveTargets[0];
     const probe = firstEtf ? await fetchYahooLiveBrowser(firstEtf.ticker, 3000) : null;
@@ -3454,8 +4129,6 @@
         if (vixInd) {
           vixInd.value = String(vixRes.cur);
           vixInd.numValue = vixRes.cur;
-          vixInd.light = vixRes.cur < 18 ? 'green' : vixRes.cur < 25 ? 'yellow' : 'red';
-          vixInd.tag = vixRes.cur < 18 ? '변동성 안정' : vixRes.cur < 25 ? '경계 구간' : '변동성 확대';
         }
       }
       restRes.forEach((r, idx) => {
@@ -3481,23 +4154,32 @@
 
   let isRefreshingNow = false;
   let lastAutoFxTs = 0;
+  let lastAutoAssetsTs = 0;
   let lastAutoNewsTs = 0;
+  let lastAutoFredTs = 0;
 
-  async function refreshLiveFxSilently() {
+  async function refreshLiveFxSilently(isBoot = false) {
     if (!state.data || isRefreshingNow) return;
     const hasWorker = Boolean(getWorkerUrl());
     const cooldown = hasWorker ? 30000 : 60000;
-    if (Date.now() - lastAutoFxTs < cooldown) return;
+    if (!isBoot && Date.now() - lastAutoFxTs < cooldown) return;
     lastAutoFxTs = Date.now();
 
     if (hasWorker) {
-      const needNews = Date.now() - lastAutoNewsTs >= 300000;
+      const needNews = isBoot || Date.now() - lastAutoNewsTs >= 300000;
+      const needFred = isBoot || Date.now() - lastAutoFredTs >= 1800000;
+      const needAssets = isBoot || Date.now() - lastAutoAssetsTs >= 180000;
       if (needNews) lastAutoNewsTs = Date.now();
-      const [fxPack, newsCnt] = await Promise.all([
-        fetchWorkerQuotes(null, 4500),
-        needNews ? fetchWorkerGlobalNews(6000) : Promise.resolve(null)
+      if (needFred) lastAutoFredTs = Date.now();
+      if (needAssets) lastAutoAssetsTs = Date.now();
+
+      const [fxPack, fredPack, newsCnt] = await Promise.all([
+        fetchWorkerQuotes(MACRO_WORKER_SYMBOLS, 5000),
+        needFred ? fetchWorkerMacroFred(5000) : Promise.resolve(null),
+        needNews ? fetchWorkerGlobalNews(6500) : Promise.resolve(null)
       ]);
       let changed = Boolean(newsCnt);
+      if (fredPack?.fred && applyWorkerFredData(fredPack.fred) > 0) changed = true;
       if (fxPack) {
         const applied = applyWorkerMacroQuotes(fxPack.quotes, fxPack.marketTimeIso);
         if (applied.fxUpdated || applied.macroCount > 0) changed = true;
@@ -3505,6 +4187,17 @@
       if (changed) {
         renderAllTabs();
         try { localStorage.setItem(LIVE_CACHE_KEY, JSON.stringify(state.data)); } catch {}
+      }
+
+      // 앱 시작·3분 주기마다 72종 ETF·미국주식 시세도 자동 동기화 (최신화 버튼 누르지 않아도 홈 전체 최신 유지)
+      if (needAssets) {
+        const assetCnt = await syncAllWorkerAssets(6000);
+        if (assetCnt > 0) {
+          state.data.meta.liveEngine = 'worker';
+          state.data.meta.sourceMode = 'live';
+          renderAllTabs();
+          try { localStorage.setItem(LIVE_CACHE_KEY, JSON.stringify(state.data)); } catch {}
+        }
       }
       return;
     }
@@ -3781,8 +4474,8 @@
         .catch(() => {});
     });
     navigator.serviceWorker.addEventListener('controllerchange', () => {
-      if (sessionStorage.getItem('sw_reloaded_v42')) return;
-      sessionStorage.setItem('sw_reloaded_v42', '1');
+      if (sessionStorage.getItem('sw_reloaded_v44')) return;
+      sessionStorage.setItem('sw_reloaded_v44', '1');
       location.reload();
     });
   }
@@ -3794,12 +4487,12 @@
   initTheme();
   bindEvents();
   loadData().then(() => {
-    refreshLiveFxSilently();
+    refreshLiveFxSilently(true);
   });
   setInterval(() => {
-    if (document.visibilityState === 'visible') refreshLiveFxSilently();
+    if (document.visibilityState === 'visible') refreshLiveFxSilently(false);
   }, getWorkerUrl() ? 60000 : 180000);
   document.addEventListener('visibilitychange', () => {
-    if (document.visibilityState === 'visible') refreshLiveFxSilently();
+    if (document.visibilityState === 'visible') refreshLiveFxSilently(false);
   });
 })();
